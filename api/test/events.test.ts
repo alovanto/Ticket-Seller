@@ -1,0 +1,77 @@
+import "./helpers/env.ts"; // PHẢI đứng đầu: trỏ sang database test
+
+import assert from "node:assert/strict";
+import { after, before, beforeEach, describe, it } from "node:test";
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../src/app.ts";
+import { closeAll, resetData, setupTestDatabase } from "./helpers/db.ts";
+
+let app: FastifyInstance;
+
+before(async () => {
+  await setupTestDatabase();
+  app = await buildApp({ logger: false });
+});
+beforeEach(resetData);
+after(() => closeAll(app));
+
+describe("health / ready", () => {
+  it("/health trả 200 mà không cần DB", async () => {
+    const res = await app.inject({ method: "GET", url: "/health" });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().status, "ok");
+  });
+
+  it("/ready trả 200 khi DB trả lời", async () => {
+    const res = await app.inject({ method: "GET", url: "/ready" });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json(), { status: "ready", db: "ok" });
+  });
+});
+
+describe("GET /api/events", () => {
+  it("chỉ trả sự kiện đang mở bán, sự kiện nháp bị ẩn", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/events" });
+    assert.equal(res.statusCode, 200);
+    const names = res.json().events.map((e: { name: string }) => e.name);
+    assert.deepEqual(names, ["Rock Night 2026", "Acoustic Chill"]);
+  });
+});
+
+describe("GET /api/events/:id", () => {
+  it("trả 4 loại vé, đắt nhất trước, kèm số vé còn", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/events/1" });
+    assert.equal(res.statusCode, 200);
+    const types = res.json().event.ticket_types;
+    assert.deepEqual(
+      types.map((t: { name: string; price: number; available_qty: number }) => [t.name, t.price, t.available_qty]),
+      [
+        ["Premium", 2_000_000, 20],
+        ["Gold", 1_000_000, 50],
+        ["Silver", 500_000, 100],
+        ["Standard", 300_000, 200],
+      ],
+    );
+  });
+
+  it("sự kiện nháp trả 404 giống sự kiện không tồn tại", async () => {
+    const draft = await app.inject({ method: "GET", url: "/api/events/3" });
+    const missing = await app.inject({ method: "GET", url: "/api/events/999" });
+    assert.equal(draft.statusCode, 404);
+    assert.deepEqual(draft.json(), missing.json()); // không lộ được là sự kiện nháp có tồn tại
+  });
+
+  for (const bad of ["abc", "0", "-1", "1.5", "9007199254740992", "99999999999999999999", "1%20OR%201=1"]) {
+    it(`id không hợp lệ "${bad}" bị chặn ở schema (400), không chạm DB`, async () => {
+      const res = await app.inject({ method: "GET", url: `/api/events/${bad}` });
+      assert.equal(res.statusCode, 400);
+      assert.equal(res.json().error.code, "VALIDATION_ERROR");
+    });
+  }
+
+  it("đường dẫn không tồn tại trả 404 ROUTE_NOT_FOUND", async () => {
+    const res = await app.inject({ method: "POST", url: "/api/events" });
+    assert.equal(res.statusCode, 404);
+    assert.equal(res.json().error.code, "ROUTE_NOT_FOUND");
+  });
+});

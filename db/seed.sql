@@ -1,7 +1,10 @@
 -- Dữ liệu thử. Chạy lại bao nhiêu lần cũng được: xóa sạch rồi đổ lại.
 BEGIN;
 
-TRUNCATE ticket_types, events RESTART IDENTITY CASCADE;
+-- Xóa cả đơn hàng: CASCADE chỉ kéo theo bảng THAM CHIẾU TỚI các bảng được liệt kê
+-- (order_items -> ticket_types), không kéo theo orders. Thiếu orders ở đây thì
+-- sẽ còn lại các đơn "held" không có dòng vé nào.
+TRUNCATE order_items, orders, ticket_types, events RESTART IDENTITY CASCADE;
 
 -- 2 sự kiện đang mở bán + 1 sự kiện nháp (để kiểm tra API không lộ sự kiện nháp)
 INSERT INTO events (name, venue, starts_at, status) VALUES

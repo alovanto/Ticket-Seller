@@ -1,0 +1,235 @@
+// Nghiệp vụ đơn hàng: GIỮ CHỖ an toàn khi nhiều người tranh mua cùng lúc.
+//
+// Tầng này không biết gì về HTTP (không có request/reply). Nó nhận dữ liệu đã
+// kiểm tra, áp quy tắc nghiệp vụ, chạy transaction, và ném AppError khi vi phạm.
+import { createHash } from "node:crypto";
+import type { PoolClient } from "pg";
+import { pool, withTransaction } from "../db.ts";
+import { AppError } from "../errors.ts";
+
+export const HOLD_MINUTES = 10; // giữ chỗ 10 phút, quá hạn worker (phase 4) nhả vé
+export const MAX_TICKETS_PER_ORDER = 10; // tổng số vé tối đa mỗi đơn (chống gom vé)
+
+export type OrderItemInput = { ticket_type_id: number; qty: number };
+
+export type OrderView = {
+  id: number;
+  status: string;
+  total: number;
+  expires_at: Date;
+  created_at: Date;
+  items: { ticket_type_id: number; name: string; qty: number; unit_price: number }[];
+};
+
+type OrderRow = OrderView & { request_hash: string };
+
+// ---------------------------------------------------------------------------
+// Chuẩn hóa danh sách vé: chặn trùng loại, chặn quá 10 vé, SẮP XẾP theo id.
+//
+// Sắp xếp có 2 tác dụng:
+//  1) Mọi đơn khóa các dòng ticket_types theo CÙNG một thứ tự (id tăng dần).
+//     Nếu đơn A khóa vé 1 rồi chờ vé 2, còn đơn B khóa vé 2 rồi chờ vé 1
+//     -> hai bên chờ nhau mãi (deadlock). Cùng thứ tự thì không thể xảy ra.
+//  2) Cùng nội dung thì cùng "vân tay", dù client gửi các dòng theo thứ tự khác.
+// ---------------------------------------------------------------------------
+function normalizeItems(items: OrderItemInput[]): OrderItemInput[] {
+  const seen = new Set<number>();
+  let totalQty = 0;
+  for (const item of items) {
+    if (seen.has(item.ticket_type_id)) {
+      throw new AppError(
+        400,
+        "DUPLICATE_TICKET_TYPE",
+        `Loại vé ${item.ticket_type_id} xuất hiện 2 lần, hãy gộp thành một dòng với qty lớn hơn`,
+      );
+    }
+    seen.add(item.ticket_type_id);
+    totalQty += item.qty;
+  }
+  if (totalQty > MAX_TICKETS_PER_ORDER) {
+    throw new AppError(
+      400,
+      "TOO_MANY_TICKETS",
+      `Mỗi đơn tối đa ${MAX_TICKETS_PER_ORDER} vé (đơn này có ${totalQty})`,
+    );
+  }
+  return [...items]
+    .sort((a, b) => a.ticket_type_id - b.ticket_type_id)
+    .map(({ ticket_type_id, qty }) => ({ ticket_type_id, qty }));
+}
+
+// "Vân tay" của yêu cầu: sha256 của danh sách vé đã chuẩn hóa
+function requestHashOf(items: OrderItemInput[]): string {
+  const canonical = JSON.stringify(items.map((i) => [i.ticket_type_id, i.qty]));
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+// ---------------------------------------------------------------------------
+// Đọc đơn kèm các dòng vé
+// ---------------------------------------------------------------------------
+const ORDER_SELECT = `
+  SELECT o.id, o.status, o.total, o.expires_at, o.created_at, o.request_hash,
+         COALESCE(
+           json_agg(json_build_object(
+             'ticket_type_id', oi.ticket_type_id,
+             'name',           tt.name,
+             'qty',            oi.qty,
+             'unit_price',     oi.unit_price
+           ) ORDER BY oi.ticket_type_id) FILTER (WHERE oi.id IS NOT NULL),
+           '[]'::json
+         ) AS items
+    FROM orders o
+    LEFT JOIN order_items  oi ON oi.order_id = o.id
+    LEFT JOIN ticket_types tt ON tt.id = oi.ticket_type_id`;
+
+function toView({ request_hash: _hidden, ...view }: OrderRow): OrderView {
+  return view; // không trả vân tay ra ngoài
+}
+
+// Chỉ tìm trong đơn CỦA user này -> không thể xem đơn người khác bằng cách đổi id (IDOR)
+export async function getOrderForUser(userId: number, orderId: number): Promise<OrderView | null> {
+  const { rows } = await pool.query<OrderRow>(
+    `${ORDER_SELECT} WHERE o.user_id = $1 AND o.id = $2 GROUP BY o.id`,
+    [userId, orderId],
+  );
+  return rows[0] ? toView(rows[0]) : null;
+}
+
+async function findOrderByKey(userId: number, idempotencyKey: string): Promise<OrderRow | null> {
+  const { rows } = await pool.query<OrderRow>(
+    `${ORDER_SELECT} WHERE o.user_id = $1 AND o.idempotency_key = $2 GROUP BY o.id`,
+    [userId, idempotencyKey],
+  );
+  return rows[0] ?? null;
+}
+
+// Gặp lại mã đã dùng: cùng nội dung -> trả đơn cũ; khác nội dung -> 422
+function replay(existing: OrderRow, requestHash: string) {
+  if (existing.request_hash !== requestHash) {
+    throw new AppError(
+      422,
+      "IDEMPOTENCY_KEY_REUSED",
+      "Idempotency-Key này đã được dùng cho một yêu cầu KHÁC. Mỗi lần mua mới cần một mã mới.",
+    );
+  }
+  return { order: toView(existing), replayed: true };
+}
+
+function isUniqueViolation(err: unknown, constraint: string): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const e = err as { code?: unknown; constraint?: unknown };
+  return e.code === "23505" && e.constraint === constraint; // 23505 = unique_violation
+}
+
+// ---------------------------------------------------------------------------
+// GIỮ CHỖ
+// ---------------------------------------------------------------------------
+export async function createHeldOrder(input: {
+  userId: number;
+  idempotencyKey: string;
+  items: OrderItemInput[];
+}): Promise<{ order: OrderView; replayed: boolean }> {
+  const items = normalizeItems(input.items);
+  const requestHash = requestHashOf(items);
+
+  // ① Đường nhanh: mã này đã tạo đơn rồi (khách bấm lại, mạng gửi lại)
+  const existing = await findOrderByKey(input.userId, input.idempotencyKey);
+  if (existing) return replay(existing, requestHash);
+
+  try {
+    // ② Trừ vé + tạo đơn trong MỘT transaction
+    const order = await withTransaction((client) =>
+      reserveAndCreate(client, input.userId, input.idempotencyKey, requestHash, items),
+    );
+    return { order, replayed: false };
+  } catch (err) {
+    // ③ Hai request CÙNG MÃ đến cùng lúc: cả hai đều qua ①, request đến sau bị
+    //    UNIQUE (user_id, idempotency_key) chặn lúc INSERT. Transaction của nó đã
+    //    ROLLBACK -> số vé nó vừa trừ cũng được hoàn lại. Trả về đơn của request thắng.
+    if (isUniqueViolation(err, "uq_orders_user_idempotency")) {
+      const winner = await findOrderByKey(input.userId, input.idempotencyKey);
+      if (winner) return replay(winner, requestHash);
+    }
+    throw err;
+  }
+}
+
+async function reserveAndCreate(
+  client: PoolClient,
+  userId: number,
+  idempotencyKey: string,
+  requestHash: string,
+  items: OrderItemInput[],
+): Promise<OrderView> {
+  const reserved: { ticket_type_id: number; name: string; qty: number; unit_price: number; event_id: number }[] = [];
+
+  for (const item of items) {
+    // CHÌA KHÓA chống bán quá vé: trừ vé CHỈ KHI còn đủ, trong cùng một câu lệnh.
+    // Hai người cùng trừ một dòng: Postgres khóa dòng, người sau CHỜ người trước
+    // xong, rồi kiểm tra lại điều kiện trên số liệu MỚI -> không thể cùng thấy "còn 1".
+    // Đồng thời lấy GIÁ từ DB (không bao giờ tin giá client gửi lên).
+    const { rows } = await client.query<{ id: number; name: string; price: number; event_id: number }>(
+      `UPDATE ticket_types tt
+          SET sold_qty = tt.sold_qty + $2
+         FROM events e
+        WHERE tt.id = $1
+          AND e.id = tt.event_id
+          AND e.status = 'on_sale'
+          AND tt.price IS NOT NULL
+          AND tt.sold_qty + $2 <= tt.total_qty
+        RETURNING tt.id, tt.name, tt.price, tt.event_id`,
+      [item.ticket_type_id, item.qty],
+    );
+    const row = rows[0];
+    if (!row) throw await explainReserveFailure(client, item); // -> ROLLBACK cả đơn
+    reserved.push({ ticket_type_id: row.id, name: row.name, qty: item.qty, unit_price: row.price, event_id: row.event_id });
+  }
+
+  if (new Set(reserved.map((r) => r.event_id)).size > 1) {
+    throw new AppError(400, "MIXED_EVENTS", "Mỗi đơn chỉ được chứa vé của MỘT sự kiện");
+  }
+
+  const total = reserved.reduce((sum, r) => sum + r.unit_price * r.qty, 0);
+
+  const { rows: orderRows } = await client.query<Omit<OrderView, "items">>(
+    `INSERT INTO orders (user_id, total, idempotency_key, request_hash, expires_at)
+     VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))
+     RETURNING id, status, total, expires_at, created_at`,
+    [userId, total, idempotencyKey, requestHash, HOLD_MINUTES],
+  );
+  const order = orderRows[0];
+  if (!order) throw new Error("INSERT orders không trả về dòng nào");
+
+  // Ghi tất cả dòng vé trong 1 câu (unnest = biến 3 mảng thành nhiều dòng)
+  await client.query(
+    `INSERT INTO order_items (order_id, ticket_type_id, qty, unit_price)
+     SELECT $1, * FROM unnest($2::bigint[], $3::int[], $4::numeric[])`,
+    [order.id, reserved.map((r) => r.ticket_type_id), reserved.map((r) => r.qty), reserved.map((r) => r.unit_price)],
+  );
+
+  return {
+    ...order,
+    items: reserved.map(({ event_id: _e, ...item }) => item),
+  };
+}
+
+// UPDATE không trừ được dòng nào -> tìm lý do để báo đúng mã lỗi
+async function explainReserveFailure(client: PoolClient, item: OrderItemInput): Promise<AppError> {
+  const { rows } = await client.query<{ available: number; status: string; price: number | null }>(
+    `SELECT tt.total_qty - tt.sold_qty AS available, e.status, tt.price
+       FROM ticket_types tt
+       JOIN events e ON e.id = tt.event_id
+      WHERE tt.id = $1`,
+    [item.ticket_type_id],
+  );
+  const row = rows[0];
+  // Không có / sự kiện nháp / chưa có giá -> 404, không lộ là nó tồn tại
+  if (!row || row.status !== "on_sale" || row.price === null) {
+    return new AppError(404, "TICKET_TYPE_NOT_FOUND", `Không có loại vé ${item.ticket_type_id} đang mở bán`);
+  }
+  return new AppError(
+    409,
+    "SOLD_OUT",
+    `Loại vé ${item.ticket_type_id} chỉ còn ${row.available} vé, không đủ ${item.qty}`,
+  );
+}

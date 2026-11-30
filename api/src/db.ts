@@ -43,6 +43,33 @@ export function createPool(connection: pg.PoolConfig): pg.Pool {
 // Pool của API — đăng nhập bằng user "app" (quyền tối thiểu)
 export const pool = createPool(config.db);
 
+// ---------------------------------------------------------------------------
+// Chạy nhiều câu SQL trong MỘT transaction, trên MỘT kết nối.
+//
+// pool.query() mỗi lần có thể mượn một kết nối KHÁC -> BEGIN ở kết nối này,
+// UPDATE ở kết nối kia = không phải transaction. Hàm này giữ một kết nối suốt
+// từ BEGIN tới COMMIT. fn ném lỗi -> ROLLBACK toàn bộ -> ném lỗi tiếp ra ngoài.
+// ---------------------------------------------------------------------------
+export async function withTransaction<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  let connectionBroken = false;
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      connectionBroken = true; // ROLLBACK cũng lỗi -> kết nối hỏng, không trả về pool
+    }
+    throw err;
+  } finally {
+    client.release(connectionBroken);
+  }
+}
+
 // Gọi lúc khởi động: thử một câu SQL đơn giản để chắc chắn kết nối được.
 export async function checkDbConnection(): Promise<void> {
   const { rows } = await pool.query<{ version: string; user: string }>(

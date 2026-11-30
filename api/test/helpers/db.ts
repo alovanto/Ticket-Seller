@@ -1,0 +1,83 @@
+// Chuẩn bị database test: tạo nếu chưa có, dựng lại cấu trúc, đổ dữ liệu mẫu.
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+import { adminDbConfig, APP_DB_ROLE, config } from "../../src/config.ts";
+import { createPool, pool } from "../../src/db.ts";
+import { migrate, readSqlFile, syncAppRolePassword } from "../../scripts/lib/migrator.ts";
+
+const SEED_FILE = path.resolve(import.meta.dirname, "../../../db/seed.sql");
+const TEST_DB = config.db.database;
+
+if (!TEST_DB.endsWith("_test")) {
+  throw new Error(`An toàn: helper test chỉ chạy trên database *_test, đang là "${TEST_DB}"`);
+}
+
+export const adminPool = createPool(adminDbConfig());
+
+// Chạy 1 lần mỗi file test: tạo DB nếu chưa có, xóa sạch, chạy toàn bộ migration
+export async function setupTestDatabase(): Promise<void> {
+  const serverPool = createPool({ ...adminDbConfig(), database: "postgres" });
+  try {
+    const { rowCount } = await serverPool.query("SELECT 1 FROM pg_database WHERE datname = $1", [TEST_DB]);
+    if (rowCount === 0) {
+      const client = await serverPool.connect();
+      try {
+        await client.query(`CREATE DATABASE ${client.escapeIdentifier(TEST_DB)}`);
+      } finally {
+        client.release();
+      }
+    }
+  } finally {
+    await serverPool.end();
+  }
+
+  const client = await adminPool.connect();
+  try {
+    await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+    await migrate(client, () => {}); // im lặng, không in log migrate khi test
+    await syncAppRolePassword(client, APP_DB_ROLE, config.db.password);
+  } finally {
+    client.release();
+  }
+}
+
+// Chạy trước MỖI test: đưa dữ liệu về đúng trạng thái seed (không đơn nào, sold_qty = 0)
+export async function resetData(): Promise<void> {
+  await adminPool.query(await readSqlFile(SEED_FILE));
+}
+
+export async function closeAll(app?: FastifyInstance): Promise<void> {
+  await app?.close();
+  await pool.end();
+  await adminPool.end();
+}
+
+// Bất biến quan trọng nhất: với MỌI loại vé, sold_qty = tổng qty trong các đơn
+export async function findInconsistentTicketTypes(): Promise<{ id: number; sold_qty: number; in_orders: number }[]> {
+  const { rows } = await adminPool.query<{ id: number; sold_qty: number; in_orders: number }>(
+    `SELECT tt.id, tt.sold_qty, COALESCE(SUM(oi.qty), 0)::int AS in_orders
+       FROM ticket_types tt
+       LEFT JOIN order_items oi ON oi.ticket_type_id = tt.id
+      GROUP BY tt.id
+     HAVING tt.sold_qty <> COALESCE(SUM(oi.qty), 0)`,
+  );
+  return rows;
+}
+
+export async function soldQty(ticketTypeId: number): Promise<number> {
+  const { rows } = await adminPool.query<{ sold_qty: number }>(
+    "SELECT sold_qty FROM ticket_types WHERE id = $1",
+    [ticketTypeId],
+  );
+  return rows[0]?.sold_qty ?? -1;
+}
+
+// ID loại vé trong dữ liệu seed (xem db/seed.sql)
+export const TT = {
+  rockPremium: 1, // 20 vé, 2.000.000đ
+  rockGold: 2, // 50 vé, 1.000.000đ
+  rockSilver: 3, // 100 vé, 500.000đ
+  rockStandard: 4, // 200 vé, 300.000đ
+  acousticPremium: 5,
+  draftPremium: 9, // sự kiện nháp
+} as const;

@@ -47,10 +47,29 @@ function dbTarget() {
   };
 }
 
+// Danh sách phân tách bằng dấu phẩy, vd "a.com:443,b.com". Viết thường để so sánh.
+function lowercaseList(name: string, fallback: string[]): string[] {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return fallback;
+  return raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+}
+
+const serverPort = optionalInt("PORT", 3000);
+
 export const config = {
   server: {
     host: process.env.HOST || "127.0.0.1", // chỉ nghe trên máy mình
-    port: optionalInt("PORT", 3000),
+    port: serverPort,
+  },
+  security: {
+    // Header Host được chấp nhận (chống DNS rebinding). Khi deploy: tên miền thật.
+    allowedHosts: lowercaseList("ALLOWED_HOSTS", [`127.0.0.1:${serverPort}`, `localhost:${serverPort}`]),
+    // Origin được gửi request GHI (POST/PUT/PATCH/DELETE) — chống CSRF.
+    // Khi có frontend: thêm địa chỉ của frontend vào đây.
+    allowedOrigins: lowercaseList("ALLOWED_ORIGINS", [
+      `http://127.0.0.1:${serverPort}`,
+      `http://localhost:${serverPort}`,
+    ]),
   },
   // API kết nối bằng user "app" quyền tối thiểu — KHÔNG cần mật khẩu admin
   db: {

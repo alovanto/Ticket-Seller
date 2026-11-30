@@ -39,6 +39,7 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | `npm run dev` | Chạy API, tự khởi động lại khi lưu file |
 | `npm start` | Chạy API một lần |
 | `npm run typecheck` | Kiểm tra lỗi kiểu TypeScript |
+| `npm test` | Chạy toàn bộ test tự động trên database **riêng** `ticket_seller_test` (tự tạo, không đụng dữ liệu dev). Cần Postgres đang chạy |
 | `npm run db:migrate` | Chạy các migration **chưa chạy** (an toàn, chạy lại bao nhiêu lần cũng được) |
 | `npm run db:seed` | Xóa dữ liệu thử và đổ lại — **chỉ dùng cho dev** |
 | `npm run db:reset` | **Xóa sạch DB**, chạy lại toàn bộ migration + seed — **chỉ dùng cho dev** |
@@ -53,6 +54,18 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | `GET /ready` | Sẵn sàng phục vụ không — 200 nếu DB ổn, 503 nếu DB không trả lời |
 | `GET /api/events` | Danh sách sự kiện đang mở bán |
 | `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại |
+| `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé |
+| `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
+
+## Lớp chặn cho mọi request (`api/src/security.ts`)
+
+| Lớp | Chặn | Kết quả |
+| --- | --- | --- |
+| Chỉ nhận body `application/json` | Form HTML (`text/plain`, urlencoded, multipart) giả dạng JSON | 415 |
+| `Sec-Fetch-Site: cross-site` hoặc `Origin` ngoài `ALLOWED_ORIGINS` trên POST/PUT/PATCH/DELETE | CSRF | 403 |
+| Header `Host` ngoài `ALLOWED_HOSTS` | DNS rebinding | 400 |
+
+Không bật CORS. Request không có `Origin` (curl, server gọi server) vẫn được, vì không phải trình duyệt.
 
 ## User database (quyền tối thiểu)
 
