@@ -1,3 +1,28 @@
+<!--
+  FILE TẠM — CHUYỂN GIAO CHO AI AGENT, KHÔNG PHẢI CODE CHÍNH.
+  Tạo ngày 2026-12-02 để chuyển sang dùng OpenCode / model khác.
+  XÓA trước khi đưa lên production (cùng với AGENTS.md ở thư mục gốc).
+-->
+
+> ⚠️ **FILE TẠM, KHÔNG ĐƯA VÀO PRODUCTION.**
+> File này (cùng `AGENTS.md` ở thư mục gốc) chỉ dùng để **chuyển giao cho AI agent**
+> (OpenCode / model khác) trong lúc phát triển. Nó **không phải code chính** của hệ thống.
+>
+> **Khi nào xóa:** trước khi deploy production (phase 8), hoặc khi không còn dùng AI agent nữa.
+> Cách xóa: `git rm AGENTS.md docs/ENGINEERING_PLAYBOOK.md`, rồi commit.
+> Kể cả trước lúc xóa, image Docker production cũng **không được chứa** hai file này
+> (khi viết Dockerfile ở phase 8: chỉ copy thư mục `api/` cần thiết, hoặc thêm vào `.dockerignore`).
+>
+> **Nhật ký commit ngày 2026-12-02**
+>
+> | Commit | Loại | Nội dung |
+> | --- | --- | --- |
+> | `ee35554` | **Code chính** | Giới hạn mỗi người tối đa N đơn đang giữ chỗ (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2), khóa advisory theo user, 6 test mới (74 test) |
+> | `e232a60` | Chuyển giao AI (tạm) | Thêm file này (`docs/ENGINEERING_PLAYBOOK.md`) |
+> | (commit tiếp theo) | Chuyển giao AI (tạm) | Thêm `AGENTS.md`; đánh dấu hai file là file tạm, ghi nhật ký này |
+>
+> Chỉ `ee35554` là thay đổi của hệ thống. Xóa hai file tạm **không** ảnh hưởng gì tới code.
+
 # Engineering Playbook — Ticket Seller
 
 > **Dành cho ai:** AI coding agent (hoặc lập trình viên) tiếp tục dự án này.
@@ -640,6 +665,7 @@ kết quả mong đợi** (xem §9 lỗi số 1).
   thêm origin của frontend vào `ALLOWED_ORIGINS`. Người dùng muốn **tự viết DOM** và tự tấn công XSS
   để học, nên hướng dẫn chứ đừng làm hộ hết.
 - Phase 8: Dockerfile (user không phải root), Nginx, HTTPS, `ALLOWED_HOSTS` là tên miền thật.
+  **Xóa `AGENTS.md` và file playbook này** (hoặc ít nhất loại khỏi image), xem cảnh báo đầu file.
 - CI: typecheck, test, `npm audit`, quét bí mật (gitleaks).
 
 ---
