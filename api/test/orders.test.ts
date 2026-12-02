@@ -173,6 +173,68 @@ describe("Quy tắc nghiệp vụ", () => {
 });
 
 // ---------------------------------------------------------------------------
+describe("Giới hạn số đơn đang giữ chỗ mỗi người (tối đa 2 trong test)", () => {
+  const gold = (qty = 1) => [{ ticket_type_id: TT.rockGold, qty }];
+
+  it("2 đơn đầu được, đơn thứ 3 -> 409 TOO_MANY_ACTIVE_HOLDS, không trừ vé", async () => {
+    assert.equal((await postOrder({ items: gold() })).statusCode, 201);
+    assert.equal((await postOrder({ items: gold() })).statusCode, 201);
+    const third = await postOrder({ items: gold() });
+    assert.equal(third.statusCode, 409);
+    assert.equal(third.json().error.code, "TOO_MANY_ACTIVE_HOLDS");
+    assert.equal(await soldQty(TT.rockGold), 2);
+  });
+
+  it("đơn đã hết hạn hoặc đã thanh toán KHÔNG bị tính", async () => {
+    const a = (await postOrder({ items: gold() })).json().order.id;
+    const b = (await postOrder({ items: gold() })).json().order.id;
+    // Giả lập: đơn a quá hạn (worker phase 4 chưa kịp chạy), đơn b đã trả tiền
+    await adminPool.query(
+      "UPDATE orders SET created_at = now() - interval '20 minutes', expires_at = now() - interval '10 minutes' WHERE id = $1",
+      [a],
+    );
+    await adminPool.query("UPDATE orders SET status = 'paid', paid_at = now() WHERE id = $1", [b]);
+
+    assert.equal((await postOrder({ items: gold() })).statusCode, 201);
+  });
+
+  it("giới hạn tính riêng từng người: user 7 đầy, user 8 vẫn mua được", async () => {
+    await postOrder({ user: 7, items: gold() });
+    await postOrder({ user: 7, items: gold() });
+    assert.equal((await postOrder({ user: 7, items: gold() })).statusCode, 409);
+    assert.equal((await postOrder({ user: 8, items: gold() })).statusCode, 201);
+  });
+
+  it("đã đủ 2 đơn nhưng gửi lại MÃ CŨ -> vẫn nhận lại đơn cũ (200), không bị 409", async () => {
+    const key = randomUUID();
+    await postOrder({ key, items: gold() });
+    await postOrder({ items: gold() });
+    const again = await postOrder({ key, items: gold() });
+    assert.equal(again.statusCode, 200);
+  });
+
+  it("BOT: 1 người gửi 10 request song song, mỗi cái 1 mã -> đúng 2 đơn được tạo", async () => {
+    const results = await Promise.all(Array.from({ length: 10 }, () => postOrder({ user: 900, items: gold(2) })));
+    const codes = results.map((r) => r.statusCode);
+    assert.equal(codes.filter((c) => c === 201).length, 2);
+    assert.equal(codes.filter((c) => c === 409).length, 8);
+    assert.equal(await soldQty(TT.rockGold), 4);
+  });
+
+  it("đang giữ 1 đơn, bấm 10 lần song song CÙNG mã -> 1 đơn mới + 9 lần nhận lại, không có 409", async () => {
+    await postOrder({ user: 901, items: gold() });
+    const key = randomUUID();
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => postOrder({ user: 901, key, items: gold(2) })),
+    );
+    const codes = results.map((r) => r.statusCode);
+    assert.equal(codes.filter((c) => c === 201).length, 1);
+    assert.equal(codes.filter((c) => c === 200).length, 9);
+    assert.equal(await soldQty(TT.rockGold), 3);
+  });
+});
+
+// ---------------------------------------------------------------------------
 describe("Xem đơn (chống IDOR)", () => {
   it("chủ đơn xem được; người khác nhận 404 giống đơn không tồn tại", async () => {
     const created = await postOrder({ user: 7, items: [{ ticket_type_id: TT.rockGold, qty: 1 }] });

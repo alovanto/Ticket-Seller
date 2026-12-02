@@ -71,6 +71,11 @@ export const config = {
       `http://localhost:${serverPort}`,
     ]),
   },
+  // Luật nghiệp vụ chỉnh được không cần sửa code (đổi .env rồi khởi động lại API)
+  orders: {
+    // Mỗi người tối đa bao nhiêu đơn ĐANG GIỮ CHỖ cùng lúc (chống bot giữ vé không trả tiền)
+    maxActiveHoldsPerUser: optionalInt("MAX_ACTIVE_HOLDS_PER_USER", 2),
+  },
   // API kết nối bằng user "app" quyền tối thiểu — KHÔNG cần mật khẩu admin
   db: {
     ...dbTarget(),

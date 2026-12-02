@@ -4,11 +4,16 @@
 // kiểm tra, áp quy tắc nghiệp vụ, chạy transaction, và ném AppError khi vi phạm.
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
+import { config } from "../config.ts";
 import { pool, withTransaction } from "../db.ts";
 import { AppError } from "../errors.ts";
 
 export const HOLD_MINUTES = 10; // giữ chỗ 10 phút, quá hạn worker (phase 4) nhả vé
 export const MAX_TICKETS_PER_ORDER = 10; // tổng số vé tối đa mỗi đơn (chống gom vé)
+
+// "Tên" của khóa advisory dùng cho việc giữ chỗ theo user (số tự đặt, chỉ cần không trùng
+// với chỗ khác dùng advisory lock dạng 2 số). Migration runner dùng dạng 1 số nên không đụng nhau.
+const HOLD_LOCK_NAMESPACE = 1001;
 
 export type OrderItemInput = { ticket_type_id: number; qty: number };
 
@@ -141,11 +146,15 @@ export async function createHeldOrder(input: {
     const order = await withTransaction((client) =>
       reserveAndCreate(client, input.userId, input.idempotencyKey, requestHash, items),
     );
-    return { order, replayed: false };
+    if (order) return { order, replayed: false };
+    // Trong lúc chờ khóa, một request CÙNG MÃ đã tạo đơn xong -> trả lại đơn đó
+    const winner = await findOrderByKey(input.userId, input.idempotencyKey);
+    if (!winner) throw new Error("Không tìm thấy đơn vừa được tạo với Idempotency-Key này");
+    return replay(winner, requestHash);
   } catch (err) {
-    // ③ Hai request CÙNG MÃ đến cùng lúc: cả hai đều qua ①, request đến sau bị
-    //    UNIQUE (user_id, idempotency_key) chặn lúc INSERT. Transaction của nó đã
-    //    ROLLBACK -> số vé nó vừa trừ cũng được hoàn lại. Trả về đơn của request thắng.
+    // ③ LƯỚI AN TOÀN: hai request CÙNG MÃ vẫn lọt qua được tới INSERT (vd ai đó bỏ
+    //    khóa theo user ở dưới) -> UNIQUE (user_id, idempotency_key) chặn request sau.
+    //    Transaction của nó đã ROLLBACK -> số vé nó vừa trừ cũng được hoàn lại.
     if (isUniqueViolation(err, "uq_orders_user_idempotency")) {
       const winner = await findOrderByKey(input.userId, input.idempotencyKey);
       if (winner) return replay(winner, requestHash);
@@ -160,7 +169,47 @@ async function reserveAndCreate(
   idempotencyKey: string,
   requestHash: string,
   items: OrderItemInput[],
-): Promise<OrderView> {
+): Promise<OrderView | null> {
+  // -------------------------------------------------------------------------
+  // GIỚI HẠN SỐ ĐƠN ĐANG GIỮ CHỖ MỖI NGƯỜI (chống bot giữ hết vé rồi bỏ đó)
+  //
+  // Bẫy "đếm rồi mới tạo": 10 request song song cùng đếm khi chưa ai COMMIT
+  // -> tất cả thấy 0 -> tạo 10 đơn. Nên trước khi đếm phải lấy KHÓA THEO USER:
+  // các request của CÙNG một user xếp hàng ở đây, request sau chỉ đếm khi
+  // request trước đã COMMIT. User khác dùng khóa khác -> vẫn chạy song song.
+  //
+  // pg_advisory_xact_lock: khóa "ảo" do mình đặt tên, tự nhả khi COMMIT/ROLLBACK.
+  // hashint8 biến user_id thành số 32-bit; 2 user hiếm hoi trùng số chỉ phải chờ
+  // nhau một chút, không sai kết quả.
+  //
+  // Thứ tự khóa luôn là: khóa user TRƯỚC, rồi các dòng vé theo id tăng dần
+  // -> mọi request cùng một thứ tự -> không có vòng chờ (deadlock).
+  // -------------------------------------------------------------------------
+  await client.query("SELECT pg_advisory_xact_lock($1, hashint8($2::bigint))", [HOLD_LOCK_NAMESPACE, userId]);
+
+  // Đang giữ khóa: kiểm tra lại mã chống trùng. Request cùng mã đến trước có thể
+  // vừa COMMIT trong lúc mình chờ -> báo về để trả đơn đó (200), KHÔNG tính là đơn mới.
+  const { rowCount: keyTaken } = await client.query(
+    "SELECT 1 FROM orders WHERE user_id = $1 AND idempotency_key = $2",
+    [userId, idempotencyKey],
+  );
+  if (keyTaken) return null;
+
+  const limit = config.orders.maxActiveHoldsPerUser;
+  const { rows: holdRows } = await client.query<{ active: number }>(
+    `SELECT count(*)::int AS active FROM orders
+      WHERE user_id = $1 AND status = 'held' AND expires_at > now()`,
+    [userId],
+  );
+  const active = holdRows[0]?.active ?? 0;
+  if (active >= limit) {
+    throw new AppError(
+      409,
+      "TOO_MANY_ACTIVE_HOLDS",
+      `Bạn đang giữ chỗ ${active} đơn (tối đa ${limit}). Hãy thanh toán hoặc chờ đơn cũ hết hạn.`,
+    );
+  }
+
   const reserved: { ticket_type_id: number; name: string; qty: number; unit_price: number; event_id: number }[] = [];
 
   for (const item of items) {

@@ -54,7 +54,7 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | `GET /ready` | Sẵn sàng phục vụ không — 200 nếu DB ổn, 503 nếu DB không trả lời |
 | `GET /api/events` | Danh sách sự kiện đang mở bán |
 | `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại |
-| `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé |
+| `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
 | `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
 
 ## Lớp chặn cho mọi request (`api/src/security.ts`)
