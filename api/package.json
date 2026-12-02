@@ -11,6 +11,8 @@
     "start": "node --env-file-if-exists=../.env src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file-if-exists=../.env --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "check": "node --env-file-if-exists=../.env scripts/check.ts",
+    "check:secrets": "node scripts/check-secrets.ts",
     "db:migrate": "node --env-file-if-exists=../.env scripts/migrate.ts",
     "db:seed": "node --env-file-if-exists=../.env scripts/seed.ts",
     "db:reset": "node --env-file-if-exists=../.env scripts/reset.ts"

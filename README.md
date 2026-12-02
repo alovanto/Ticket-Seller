@@ -38,6 +38,8 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | --- | --- |
 | `npm run dev` | Chạy API, tự khởi động lại khi lưu file |
 | `npm start` | Chạy API một lần |
+| `npm run check` | **Mọi bước kiểm tra trong một lệnh**: Postgres có chạy không → typecheck → toàn bộ test → quét bí mật → `git status`. Chạy trước khi commit |
+| `npm run check:secrets` | Tìm mật khẩu thật (lấy từ `.env`) trong thay đổi sắp commit. Chỉ in OK / FOUND, không in giá trị |
 | `npm run typecheck` | Kiểm tra lỗi kiểu TypeScript |
 | `npm test` | Chạy toàn bộ test tự động trên database **riêng** `ticket_seller_test` (tự tạo, không đụng dữ liệu dev). Cần Postgres đang chạy |
 | `npm run db:migrate` | Chạy các migration **chưa chạy** (an toàn, chạy lại bao nhiêu lần cũng được) |

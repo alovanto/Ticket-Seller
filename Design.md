@@ -4,6 +4,10 @@ Nov 26, 2026 · @Ben EDOS
 
 > Bản đặc tả full-chain cho web bán vé sự kiện. Bản học dùng **vé tự do (theo số lượng)** và **giả lập thanh toán**, để tập trung vào phần lõi: giao dịch nhất quán khi nhiều người mua cùng lúc.
 
+> **Vai trò của file này:** đặc tả **lõi**, theo từ ngày tạo dự án; kiến trúc xây quanh nó.
+> Đến phase nào thấy một điểm không ổn thì được điều chỉnh **đúng phần đó** (không refactor lại toàn bộ),
+> và phải ghi vào **§12 Nhật ký điều chỉnh**. Phần có ở đây mà code chưa có là việc của phase sau.
+
 ## 1. Tổng quan & mục tiêu
 
 Web bán vé sự kiện: người dùng xem sự kiện, chọn loại vé, giữ chỗ, thanh toán và nhận vé (mã/QR). Bản này làm **vé tự do theo số lượng** (còn/hết theo số lượng, chưa chọn ghế) và **giả lập thanh toán**.
@@ -196,3 +200,29 @@ Những điểm cần bạn quyết trước khi mình phác code:
 - **Ngôn ngữ backend:** Node.js hay Go?
 
 Mặc định mình đề xuất: **khóa dòng Postgres + giữ 10 phút + thanh toán giả lập + vé tự do + Node.js** — nhẹ nhất để đi xuyên phần giao dịch. Bạn thấy hợp thì mình bắt đầu phase 1.
+
+## 12. Quyết định đã chốt & nhật ký điều chỉnh
+
+### 12.1 Trả lời các câu hỏi ở §11
+
+| Câu hỏi | Đã chốt |
+| --- | --- |
+| Giữ chỗ bằng gì | Khóa dòng Postgres (`UPDATE ... WHERE sold_qty + qty <= total_qty` trong transaction) |
+| Thời gian giữ chỗ | 10 phút |
+| Thanh toán | Giả lập |
+| Loại vé | Vé tự do theo số lượng |
+| Ngôn ngữ backend | Node.js 24 + TypeScript, Fastify, SQL viết tay (không ORM) |
+
+### 12.2 Nhật ký điều chỉnh / bổ sung so với đặc tả
+
+Quy tắc: mỗi dòng ghi phase, điều chỉnh gì, vì sao. Chỉ sửa phần liên quan, không refactor lại toàn bộ.
+
+| Phase | Điều chỉnh / bổ sung | Vì sao |
+| --- | --- | --- |
+| 1 | API kết nối DB bằng user `app` quyền tối thiểu (chỉ `SELECT/INSERT/UPDATE`); user admin chỉ dùng cho migrate/seed | Bổ sung §9: lỗi ở API (vd SQL injection) không xóa được dữ liệu hay bảng |
+| 1 | Thêm `GET /health` (tiến trình sống) và `GET /ready` (DB trả lời được) | Giám sát khi deploy; DB sập không làm API bị khởi động lại liên tục |
+| 2 | Chống tạo đơn trùng bằng cột `idempotency_key` + `request_hash` ngay trong `orders`, `UNIQUE (user_id, idempotency_key)` | Đủ cho tạo đơn, không cần bảng riêng. **Phase 3 xem lại** cho thanh toán |
+| 2 | Mỗi người tối đa N đơn đang giữ chỗ (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2), mỗi đơn tối đa 10 vé | Bổ sung §9 "chống bot gom vé": không có giới hạn này thì một người mở nhiều đơn giữ hết vé |
+| 2 | Chặn request ghi từ trang lạ (CSRF), chặn Host lạ (DNS rebinding), chỉ nhận body JSON | Bổ sung §9 |
+| 2 | Xác thực tạm bằng header `X-User-Id` (tắt trên production) cho tới phase 5 | Phase 2–4 cần biết "ai" mà chưa có đăng nhập |
+| 2 | Chưa có trạng thái `pending` (§5, §6) | Chưa có thanh toán nên chưa cần. **Phase 3 quyết**: thêm `pending`, hay giữ `held → paid` một bước vì thanh toán giả lập chạy đồng bộ |

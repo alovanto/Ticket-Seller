@@ -1,15 +1,16 @@
 <!--
   FILE TẠM — CHUYỂN GIAO CHO AI AGENT, KHÔNG PHẢI CODE CHÍNH.
   Tạo ngày 2026-12-02 để chuyển sang dùng OpenCode / model khác.
-  XÓA trước khi đưa lên production (cùng với AGENTS.md ở thư mục gốc).
+  XÓA trước khi đưa lên production (cùng với AGENTS.md và opencode.json ở thư mục gốc).
 -->
 
 > ⚠️ **FILE TẠM, KHÔNG ĐƯA VÀO PRODUCTION.**
-> File này (cùng `AGENTS.md` ở thư mục gốc) chỉ dùng để **chuyển giao cho AI agent**
+> File này (cùng `AGENTS.md` và `opencode.json` ở thư mục gốc) chỉ dùng để **chuyển giao cho AI agent**
 > (OpenCode / model khác) trong lúc phát triển. Nó **không phải code chính** của hệ thống.
 >
 > **Khi nào xóa:** trước khi deploy production (phase 8), hoặc khi không còn dùng AI agent nữa.
-> Cách xóa: `git rm AGENTS.md docs/ENGINEERING_PLAYBOOK.md`, rồi commit.
+> Cách xóa: `git rm AGENTS.md docs/ENGINEERING_PLAYBOOK.md opencode.json`, rồi commit.
+> `api/scripts/check.ts` và `check-secrets.ts` là công cụ dev thật, **giữ lại** (sau này CI dùng).
 > Kể cả trước lúc xóa, image Docker production cũng **không được chứa** hai file này
 > (khi viết Dockerfile ở phase 8: chỉ copy thư mục `api/` cần thiết, hoặc thêm vào `.dockerignore`).
 >
@@ -19,9 +20,18 @@
 > | --- | --- | --- |
 > | `ee35554` | **Code chính** | Giới hạn mỗi người tối đa N đơn đang giữ chỗ (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2), khóa advisory theo user, 6 test mới (74 test) |
 > | `e232a60` | Chuyển giao AI (tạm) | Thêm file này (`docs/ENGINEERING_PLAYBOOK.md`) |
-> | (commit tiếp theo) | Chuyển giao AI (tạm) | Thêm `AGENTS.md`; đánh dấu hai file là file tạm, ghi nhật ký này |
+> | `5a5299d` | Chuyển giao AI (tạm) | Thêm `AGENTS.md`; đánh dấu hai file là file tạm, ghi nhật ký này |
 >
-> Chỉ `ee35554` là thay đổi của hệ thống. Xóa hai file tạm **không** ảnh hưởng gì tới code.
+> **Nhật ký ngày 2026-12-02 (sau `5a5299d`)**: sửa theo góp ý rà soát bộ tài liệu chuyển giao
+>
+> | Loại | Nội dung |
+> | --- | --- |
+> | **Công cụ dev (giữ lại)** | `npm run check` (Postgres → typecheck → test → quét bí mật → git status), `npm run check:secrets`, 6 test cho bộ quét (80 test) |
+> | Chuyển giao AI (tạm) | `AGENTS.md`: nguồn sự thật và phạm vi, bất biến, bảng "sửa file nào đọc mục nào", khối phân tích tác động, phá thử an toàn. Thêm `opencode.json` tự nạp file này. Sửa các chỗ mâu thuẫn trong file này |
+> | Đặc tả | `Design.md` §12: quyết định đã chốt + nhật ký điều chỉnh theo phase |
+>
+> Hash của các commit: **xem `git log`**. Tài liệu không ghi "đã/chưa commit" nữa vì chữ đó dễ cũ.
+> Xóa các file tạm **không** ảnh hưởng gì tới code.
 
 # Engineering Playbook — Ticket Seller
 
@@ -82,8 +92,9 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phần | Trạng thái |
 | --- | --- |
 | Phase 0–1: Docker, Postgres, migration, catalog API | ✅ đã push |
-| Phase 2: giữ chỗ an toàn, idempotency, chống CSRF/DNS rebinding, 68 test | ✅ đã push (`4f97e69`) |
-| Giới hạn số đơn đang giữ mỗi người (`MAX_ACTIVE_HOLDS_PER_USER`), 74 test | ✅ code xong, **chưa commit** khi viết file này |
+| Phase 2: giữ chỗ an toàn, idempotency, chống CSRF/DNS rebinding, 68 test | ✅ (`4f97e69`) |
+| Giới hạn số đơn đang giữ mỗi người (`MAX_ACTIVE_HOLDS_PER_USER`), 74 test | ✅ (`ee35554`) |
+| `npm run check` + `check:secrets`, 80 test | ✅ xong (hash: xem `git log`) |
 | Chặn mua vé sự kiện đã diễn ra (`starts_at > now()`) và dời ngày trong seed | ⏳ việc tiếp theo |
 | Phase 3 trở đi | Chưa làm (xem §10) |
 
@@ -93,8 +104,10 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 
 **Bí mật**
 1. **Không bao giờ commit `.env`.** Không in mật khẩu ra màn hình, log hay câu trả lời.
-2. Trước **mỗi** lần commit: xem danh sách file được stage, và quét diff tìm giá trị thật của
-   `POSTGRES_PASSWORD` / `APP_DB_PASSWORD`. Phải ra 0 lần xuất hiện.
+2. Trước **mỗi** lần commit: xem danh sách file được stage, rồi chạy **`npm run check:secrets`**
+   (đã nằm trong `npm run check`). Script tự đọc `.env` và tìm giá trị thật của mọi biến mật khẩu
+   trong phần đã stage, chưa stage và file mới; chỉ in OK / FOUND, không in giá trị.
+   **Agent không tự mở `.env`** để quét bằng tay.
 3. Không commit `node_modules/`.
 4. Không đưa email hay thông tin cá nhân của người dùng vào code, commit hay request ra ngoài.
    Git identity của repo được đặt **local** (máy còn một identity công việc khác).
@@ -134,7 +147,8 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
              thật sự thuộc về họ (vd: "giới hạn 2 hay 3 đơn?"). Không hỏi thứ tự tra được.
 2. ĐỌC       git fetch + git status. Đọc file liên quan TRƯỚC khi viết. Không đoán
              tên hàm hay cấu trúc.
-3. THIẾT KẾ  Viết ra (trong đầu hoặc trong câu trả lời):
+3. THIẾT KẾ  Thay đổi có GHI dữ liệu: bắt buộc viết khối "Phân tích tác động"
+             trong câu trả lời (mẫu ở AGENTS.md). Các câu cần trả lời:
                - Luật nào phải đúng TUYỆT ĐỐI? → đặt ở DB (constraint) hoặc câu SQL nguyên tử.
                - Có đoạn "đọc rồi mới ghi" không? → phân tích race (§6, §7.2).
                - Khóa những gì, theo thứ tự nào? → deadlock (§6.3).
@@ -143,9 +157,12 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 4. CODE      Thay đổi nhỏ nhất đủ dùng. Theo đúng quy ước §5. Comment tiếng Việt
              giải thích VÌ SAO, không giải thích CÁI GÌ.
 5. TEST      Viết test cho: đường đúng, từng đường sai, và TRANH CHẤP SONG SONG
-             nếu có ghi dữ liệu dùng chung. Chạy typecheck + toàn bộ test.
+             nếu có ghi dữ liệu dùng chung. Chạy `npm run check` (typecheck + toàn bộ
+             test + quét bí mật), phải ra "✔ Tất cả đạt.".
 6. PHÁ THỬ   (mutation test) Tạm xóa dòng code quan trọng nhất → chạy test → phải có
-             test đỏ. Không đỏ = test chưa bảo vệ được gì. Khôi phục code.
+             test đỏ. Không đỏ = test chưa bảo vệ được gì. Khôi phục bằng cách SỬA
+             NGƯỢC đúng dòng đó (KHÔNG dùng git checkout/restore: xóa luôn code mới),
+             rồi xem git diff để chắc chỉ còn thay đổi mong muốn, chạy lại test xanh.
 7. TÀI LIỆU  Cập nhật README.md / .env.example nếu có API, lệnh hoặc biến môi trường mới.
 8. BÁO CÁO   Tiếng Việt: đã đổi file nào, luồng chạy ra sao (sơ đồ ASCII), test nào
              chứng minh điều gì, kết quả phá thử. Kèm 2–3 câu hỏi kiểm tra.
@@ -232,6 +249,9 @@ orders (user_id, status: held|paid|expired|cancelled, total, idempotency_key, re
   └─< order_items (order_id FK, ticket_type_id FK, qty 1..10, unit_price = GIÁ CHỤP LẠI,
                    UNIQUE(order_id, ticket_type_id))
 ```
+- **Khác `Design.md` có chủ đích:** `Design.md` §5 liệt kê trạng thái `pending` (đang chờ trả tiền).
+  Chưa làm vì phase 2 chưa có thanh toán, không cần. **Phase 3 phải quyết** (hỏi người dùng):
+  thêm `pending` bằng migration mới, hay điều chỉnh đặc tả và ghi vào `Design.md` §12.
 - `sold_qty` = vé **đã bị lấy** (gồm cả đang giữ lẫn đã bán).
 - **Bất biến** (test kiểm tra sau mỗi test): `sold_qty` = tổng `qty` trong `order_items`.
   *Phase 4 sẽ đổi thành: chỉ tính các đơn `held` và `paid`.*
@@ -568,8 +588,8 @@ bảng tổng hợp cho báo cáo. **Đừng tối ưu sớm:** 10 triệu đơn
 - [ ] User DB `app` có đủ quyền (và **chỉ đủ**) không?
 
 ### 7.4 Trước khi báo "xong"
-- [ ] `npm run typecheck` sạch; `npm test` đạt toàn bộ (ghi rõ con số, vd 74/74)
-- [ ] Đã phá thử dòng code then chốt và thấy test đỏ
+- [ ] `npm run check` in "✔ Tất cả đạt." (ghi rõ con số test, vd 80/80)
+- [ ] Đã phá thử dòng code then chốt và thấy test đỏ; đã khôi phục bằng sửa ngược, `git diff` sạch phần phá
 - [ ] README / `.env.example` đã cập nhật
 - [ ] `git status`: không có file lạ, không có `.env`
 - [ ] Giải thích cho người dùng kèm câu hỏi kiểm tra; **chưa commit nếu chưa được yêu cầu**
@@ -620,6 +640,8 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 | 8 | `setErrorHandler` đặt sau `register` thì plugin dùng handler mặc định | Trong Fastify, cài error handler **trước** khi register route |
 | 9 | Khi thêm giới hạn đơn suýt làm hỏng idempotency (409 thay vì 200) | Thêm luật mới → chạy lại mọi kịch bản của luật cũ |
 | 10 | PowerShell 5.1 đọc sai file `.ps1` tiếng Việt không có BOM | Script PowerShell có tiếng Việt thì lưu UTF-8 **có** BOM |
+| 11 | 74 test đỏ hàng loạt vì Docker Desktop chưa bật sau khi khởi động lại máy | Lỗi kết nối ≠ lỗi code. `npm run check` kiểm tra Postgres trước và bỏ qua test khi DB tắt |
+| 12 | Tài liệu tự mâu thuẫn: cấm đọc `.env` nhưng bắt quét mật khẩu thật; ghi "chưa commit" khi đã commit | Luật nào cần dữ liệu bí mật thì làm thành **script**. Không ghi trạng thái commit vào tài liệu, xem `git log` |
 
 ---
 
@@ -633,6 +655,9 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 - Test: sự kiện có `starts_at` trong quá khứ thì không mua được.
 
 ### Phase 3: thanh toán giả lập, xuất vé
+- **Quyết trước khi code (hỏi người dùng):** có thêm trạng thái `pending` như `Design.md` không.
+  Thanh toán giả lập chạy đồng bộ thì `held → paid` một bước là đủ; cổng thật (bất đồng bộ, webhook)
+  mới cần `pending`. Quyết xong thì ghi vào `Design.md` §12.
 - `POST /api/orders/:id/pay`. **Chuyển trạng thái bằng câu ghi có điều kiện:**
   `UPDATE orders SET status='paid', paid_at=now() WHERE id=$1 AND user_id=$2 AND status='held' AND expires_at > now() RETURNING …`
   0 dòng thì tìm lý do: không phải của mình hoặc không có (404), đã trả (replay 200), hết hạn (409).
@@ -680,6 +705,8 @@ docker ps                               # kiểm tra đang chạy
 
 # trong thư mục api/
 npm run dev                             # chạy API, tự khởi động lại khi sửa
+npm run check                           # MỌI bước kiểm tra: Postgres, typecheck, test, bí mật, git status
+npm run check:secrets                   # chỉ quét mật khẩu thật trong thay đổi (OK / FOUND)
 npm run typecheck                       # kiểm tra kiểu
 npm test                                # toàn bộ test (DB ticket_seller_test)
 npm run db:migrate                      # chạy migration mới + đồng bộ mật khẩu app
@@ -694,6 +721,7 @@ curl -X POST http://127.0.0.1:3000/api/orders \
   -d '{"items":[{"ticket_type_id":2,"qty":2}]}'
 ```
 Trên Windows: shell chính là PowerShell 5.1 (không có `&&`), có thể dùng Git Bash.
+Docker Desktop có thể **không tự bật** sau khi khởi động lại máy: mở nó trước, rồi `docker start ticket-postgres`.
 Đường dẫn repo có ký tự tiếng Việt, nên luôn đặt đường dẫn trong dấu nháy.
 
 ---
