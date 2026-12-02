@@ -1,0 +1,695 @@
+# Engineering Playbook — Ticket Seller
+
+> **Dành cho ai:** AI coding agent (hoặc lập trình viên) tiếp tục dự án này.
+> **Mục đích:** ghi lại **cách tư duy**, không chỉ kết quả. Code thì đọc được trong repo;
+> còn *vì sao* code được viết như vậy, những cái bẫy đã gặp, và cách suy luận để tìm ra
+> lỗi trước khi nó xảy ra thì nằm ở đây.
+>
+> **Đọc theo thứ tự:** §1 → §2 → §3 bắt buộc trước khi sửa bất cứ thứ gì.
+> §6 (các tình huống khó) là phần quan trọng nhất về tư duy.
+>
+> Cập nhật lần cuối: 2026-12-02 (hết phase 2 + giới hạn đơn đang giữ mỗi người).
+
+---
+
+## Mục lục
+
+1. [Bối cảnh: dự án và người dùng](#1-bối-cảnh-dự-án-và-người-dùng)
+2. [Luật cứng: không bao giờ vi phạm](#2-luật-cứng-không-bao-giờ-vi-phạm)
+3. [Quy trình làm một việc](#3-quy-trình-làm-một-việc)
+4. [Kiến trúc và cách các thành phần nối với nhau](#4-kiến-trúc-và-cách-các-thành-phần-nối-với-nhau)
+5. [Quy ước viết code](#5-quy-ước-viết-code)
+6. [Các tình huống khó và cách tư duy để giải](#6-các-tình-huống-khó-và-cách-tư-duy-để-giải)
+7. [Bộ câu hỏi tự kiểm tra (checklist)](#7-bộ-câu-hỏi-tự-kiểm-tra-checklist)
+8. [Kiểm thử: chứng minh chứ không phải hy vọng](#8-kiểm-thử-chứng-minh-chứ-không-phải-hy-vọng)
+9. [Những sai lầm đã mắc và bài học](#9-những-sai-lầm-đã-mắc-và-bài-học)
+10. [Lộ trình tiếp theo và bẫy đã thấy trước](#10-lộ-trình-tiếp-theo-và-bẫy-đã-thấy-trước)
+11. [Lệnh thường dùng](#11-lệnh-thường-dùng)
+12. [Thuật ngữ](#12-thuật-ngữ)
+
+---
+
+## 1. Bối cảnh: dự án và người dùng
+
+### 1.1 Dự án
+Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả gốc: [`Design.md`](../Design.md)
+(lộ trình 10 phase ở §10 của file đó).
+
+- Vé **tự do theo số lượng** (không chọn ghế), **thanh toán giả lập**.
+- Stack: **Node.js 24 + TypeScript**, **Fastify 5**, **PostgreSQL 16** (chạy trong Docker),
+  thư viện `pg`, **SQL viết tay** (không ORM: cố ý, để thấy rõ transaction và khóa).
+- Node chạy thẳng file `.ts` (type stripping của Node 24), `tsc --noEmit` chỉ để kiểm tra kiểu.
+
+### 1.2 Người dùng (rất quan trọng)
+- Người Việt, **mới học lập trình**, hướng tới DevSecOps. Trả lời **bằng tiếng Việt**,
+  giải thích thuật ngữ khi dùng lần đầu.
+- Phong cách học đã thống nhất:
+  - **Làm từng phần nhỏ một.** Mỗi bước: code → giải thích → đưa 2–3 câu hỏi kiểm tra → **chờ**
+    người dùng trả lời hoặc đồng ý rồi mới làm tiếp.
+  - Người dùng hay hỏi "ngoài đời các hệ thống lớn làm thế nào". Hãy nối kiến thức với thực tế
+    (ngân hàng, Ticketmaster, Shopee…) nhưng **giữ đúng trọng tâm**.
+  - Khi họ nói "chưa nắm rõ", giải thích lại **bằng ví dụ cụ thể có dòng thời gian**
+    (xem các bảng timeline ở §6), không chỉ nhắc lại định nghĩa.
+- **Chỉ commit hoặc push khi người dùng yêu cầu.** Làm xong thì báo kết quả và hỏi.
+- Người dùng đôi khi push từ máy khác → luôn `git fetch` và kiểm tra trước khi làm.
+
+### 1.3 Trạng thái hiện tại
+| Phần | Trạng thái |
+| --- | --- |
+| Phase 0–1: Docker, Postgres, migration, catalog API | ✅ đã push |
+| Phase 2: giữ chỗ an toàn, idempotency, chống CSRF/DNS rebinding, 68 test | ✅ đã push (`4f97e69`) |
+| Giới hạn số đơn đang giữ mỗi người (`MAX_ACTIVE_HOLDS_PER_USER`), 74 test | ✅ code xong, **chưa commit** khi viết file này |
+| Chặn mua vé sự kiện đã diễn ra (`starts_at > now()`) và dời ngày trong seed | ⏳ việc tiếp theo |
+| Phase 3 trở đi | Chưa làm (xem §10) |
+
+---
+
+## 2. Luật cứng: không bao giờ vi phạm
+
+**Bí mật**
+1. **Không bao giờ commit `.env`.** Không in mật khẩu ra màn hình, log hay câu trả lời.
+2. Trước **mỗi** lần commit: xem danh sách file được stage, và quét diff tìm giá trị thật của
+   `POSTGRES_PASSWORD` / `APP_DB_PASSWORD`. Phải ra 0 lần xuất hiện.
+3. Không commit `node_modules/`.
+4. Không đưa email hay thông tin cá nhân của người dùng vào code, commit hay request ra ngoài.
+   Git identity của repo được đặt **local** (máy còn một identity công việc khác).
+
+**Git**
+5. Chỉ commit hoặc push khi được yêu cầu. **Không tự force push.** Nếu cần, để người dùng tự chạy.
+
+**Database**
+6. **Không sửa** file migration đã chạy. Muốn đổi cấu trúc thì tạo file mới với số tiếp theo.
+7. **Không xóa** file migration cũ.
+8. **API không bao giờ dùng mật khẩu admin DB.** API chạy bằng user `app` (chỉ `SELECT/INSERT/UPDATE`).
+   Cần quyền mới (vd `DELETE`) thì cấp **rõ ràng** trong một migration mới, và cân nhắc dùng user riêng.
+9. Test chỉ chạy trên database có tên **kết thúc bằng `_test`** (đã có code chặn, đừng gỡ).
+10. `db:seed` và `db:reset` phải từ chối chạy khi `NODE_ENV=production`.
+
+**Bảo mật ứng dụng**
+11. **Không tin dữ liệu từ client.** Giá, tổng tiền, trạng thái, user… đều lấy hoặc tính ở server.
+12. Mọi câu SQL dùng **tham số `$1, $2`**. Không bao giờ ghép chuỗi giá trị vào SQL.
+13. Đọc dữ liệu của user thì **luôn lọc theo `user_id` của người gọi** (chống IDOR).
+14. Header `X-User-Id` chỉ là xác thực **tạm** cho dev (phase 2–4). Trên production phải từ chối (đã có).
+15. Lỗi 500 **không được** lộ chi tiết nội bộ (câu SQL, tên bảng, stack trace) ra client. Chỉ ghi log.
+
+**Chất lượng**
+16. Không báo "xong" khi chưa chạy `npm run typecheck` và `npm test` thấy đạt hết.
+    Test đỏ thì nói thật kèm output.
+17. Không thêm thư viện mới khi chưa có lý do rõ ràng. Thêm thì ghim phiên bản chính xác
+    và giải thích cho người dùng.
+
+---
+
+## 3. Quy trình làm một việc
+
+Đây là trình tự đã dùng cho mọi tính năng. **Đừng bỏ bước.**
+
+```
+1. HIỂU      Người dùng thật sự muốn gì? Luật nghiệp vụ là gì? Hỏi lại nếu có lựa chọn
+             thật sự thuộc về họ (vd: "giới hạn 2 hay 3 đơn?"). Không hỏi thứ tự tra được.
+2. ĐỌC       git fetch + git status. Đọc file liên quan TRƯỚC khi viết. Không đoán
+             tên hàm hay cấu trúc.
+3. THIẾT KẾ  Viết ra (trong đầu hoặc trong câu trả lời):
+               - Luật nào phải đúng TUYỆT ĐỐI? → đặt ở DB (constraint) hoặc câu SQL nguyên tử.
+               - Có đoạn "đọc rồi mới ghi" không? → phân tích race (§6, §7.2).
+               - Khóa những gì, theo thứ tự nào? → deadlock (§6.3).
+               - Trả mã lỗi gì cho từng trường hợp sai?
+               - Ai có quyền làm việc này? Có lộ dữ liệu người khác không?
+4. CODE      Thay đổi nhỏ nhất đủ dùng. Theo đúng quy ước §5. Comment tiếng Việt
+             giải thích VÌ SAO, không giải thích CÁI GÌ.
+5. TEST      Viết test cho: đường đúng, từng đường sai, và TRANH CHẤP SONG SONG
+             nếu có ghi dữ liệu dùng chung. Chạy typecheck + toàn bộ test.
+6. PHÁ THỬ   (mutation test) Tạm xóa dòng code quan trọng nhất → chạy test → phải có
+             test đỏ. Không đỏ = test chưa bảo vệ được gì. Khôi phục code.
+7. TÀI LIỆU  Cập nhật README.md / .env.example nếu có API, lệnh hoặc biến môi trường mới.
+8. BÁO CÁO   Tiếng Việt: đã đổi file nào, luồng chạy ra sao (sơ đồ ASCII), test nào
+             chứng minh điều gì, kết quả phá thử. Kèm 2–3 câu hỏi kiểm tra.
+             CHỜ người dùng. Không tự commit.
+```
+
+### Ví dụ áp dụng: "giới hạn mỗi người 2 đơn đang giữ"
+1. **Hiểu:** chặn bot giữ hết vé. Người dùng muốn chỉnh được về sau → làm thành biến môi trường.
+2. **Đọc:** `services/orders.ts`, `config.ts`, các test hiện có (kiểm tra không test cũ nào tạo quá 2 đơn/user).
+3. **Thiết kế:** "đếm rồi tạo" là bẫy race → cần khóa theo user. Chưa có bảng `users` → dùng advisory lock.
+   Thứ tự khóa: user trước, dòng vé sau. Gửi lại cùng mã phải ra 200 chứ không phải 409.
+4. **Code:** khoảng 40 dòng trong `reserveAndCreate`.
+5. **Test:** 6 test, gồm "10 request song song → đúng 2 × 201".
+6. **Phá thử:** comment dòng `pg_advisory_xact_lock` → test bot đỏ (`actual: 10, expected: 2`). Khôi phục.
+7. **Tài liệu:** `.env.example`, `README.md`.
+
+---
+
+## 4. Kiến trúc và cách các thành phần nối với nhau
+
+### 4.1 Hiện tại
+```
+ curl / test (app.inject)            (phase 7: trình duyệt + SPA)
+          │  HTTP, JSON
+          ▼
+ ┌──────────────────────── Fastify (api/src) ────────────────────────┐
+ │ security.ts   onRequest: Host allowlist → chống CSRF (POST...)     │
+ │      ▼                                                             │
+ │ routes/*.ts   schema kiểm tra đầu vào → getUserId → gọi service    │
+ │      ▼        → chọn mã HTTP (201/200/404...)                      │
+ │ services/*.ts luật nghiệp vụ + transaction, KHÔNG biết gì về HTTP  │
+ │      ▼        ném AppError(status, CODE, message)                  │
+ │ db.ts         pool (10 kết nối), withTransaction, chuyển kiểu số   │
+ │ app.ts        setErrorHandler: mọi lỗi → { error: { code, message } } │
+ └────────────────────────────────┬──────────────────────────────────┘
+                                  │ SQL có tham số, user DB "app"
+                                  ▼
+                 PostgreSQL 16 (Docker, cổng 127.0.0.1:5432)
+                 constraint = lớp bảo vệ cuối cùng
+```
+
+### 4.2 Cấu trúc thư mục
+```
+Design.md                  đặc tả gốc + lộ trình
+docker-compose.yml         Postgres (chỉ nghe 127.0.0.1)
+.env / .env.example        bí mật (KHÔNG commit) / mẫu
+db/migrations/NNN_*.sql    cấu trúc DB, chạy đúng 1 lần, theo thứ tự
+db/seed.sql                dữ liệu mẫu cho dev và test
+api/src/
+  index.ts                 khởi động: kiểm tra DB → listen; tắt gọn khi SIGINT/SIGTERM
+  app.ts                   buildApp(): đăng ký guard, health/ready, error handler, routes
+  config.ts                đọc + kiểm tra env MỘT lần (fail fast)
+  db.ts                    pool, withTransaction, checkDbConnection
+  errors.ts                class AppError
+  auth.ts                  getUserId (tạm: X-User-Id)
+  security.ts              registerRequestGuards
+  routes/events.ts         GET /api/events, /api/events/:id
+  routes/orders.ts         POST /api/orders, GET /api/orders/:id
+  services/orders.ts       nghiệp vụ giữ chỗ
+api/scripts/               db:migrate / db:seed / db:reset (dùng user admin)
+api/test/                  node:test, DB riêng ticket_seller_test
+```
+
+### 4.3 Trách nhiệm từng tầng
+| Tầng | Được làm | KHÔNG được làm |
+| --- | --- | --- |
+| `security.ts` | Chặn request xấu dựa trên header, trước mọi thứ khác | Đọc body, chạm DB |
+| `routes/` | Schema, đọc header, lấy user, gọi service, chọn mã HTTP | Viết luật nghiệp vụ, mở transaction |
+| `services/` | Luật nghiệp vụ, transaction, SQL ghi dữ liệu, ném `AppError` | Biết `request`/`reply` |
+| `db.ts` | Kết nối, transaction, chuyển kiểu | Luật nghiệp vụ |
+| Postgres constraint | Bảo đảm dữ liệu **không bao giờ** sai, kể cả khi code có lỗi | — |
+
+Route chỉ đọc đơn giản (như `events.ts`) được phép gọi `pool.query` trực tiếp. Có luật
+nghiệp vụ hoặc ghi dữ liệu thì phải đưa vào `services/`.
+
+### 4.4 Dữ liệu
+```
+events (id, name, venue, starts_at, status: draft|on_sale|ended|cancelled)
+  └─< ticket_types (event_id FK CASCADE, name UNIQUE theo event, price NULL = chưa bán,
+                    total_qty, sold_qty, CHECK sold_qty <= total_qty)
+orders (user_id, status: held|paid|expired|cancelled, total, idempotency_key, request_hash,
+        expires_at, paid_at; UNIQUE(user_id, idempotency_key);
+        CHECK (status='paid') = (paid_at IS NOT NULL))
+  └─< order_items (order_id FK, ticket_type_id FK, qty 1..10, unit_price = GIÁ CHỤP LẠI,
+                   UNIQUE(order_id, ticket_type_id))
+```
+- `sold_qty` = vé **đã bị lấy** (gồm cả đang giữ lẫn đã bán).
+- **Bất biến** (test kiểm tra sau mỗi test): `sold_qty` = tổng `qty` trong `order_items`.
+  *Phase 4 sẽ đổi thành: chỉ tính các đơn `held` và `paid`.*
+- Hai user DB: admin `ticket` (chủ bảng, chỉ script dùng) và `app` (API dùng, quyền tối thiểu).
+
+---
+
+## 5. Quy ước viết code
+
+### 5.1 TypeScript trên Node 24 (type stripping)
+- `tsconfig`: `erasableSyntaxOnly`. **Không dùng** `enum`, `namespace`, parameter properties
+  (`constructor(private x)`). Dùng union string (`"held" | "paid"`) hoặc `as const`.
+- Import **có đuôi `.ts`**: `import { pool } from "../db.ts";`
+- `verbatimModuleSyntax`: import chỉ để lấy kiểu thì phải viết `import type { ... }`.
+- `strict` bật. Kiểm tra `rows[0]` có thể `undefined`.
+
+### 5.2 Cấu hình (`config.ts`)
+- Đọc env **một lần** lúc khởi động. Sai hoặc thiếu thì **ném lỗi ngay** (fail fast), không đợi request.
+- Biến số: dùng `optionalInt(name, mặc_định)`, chỉ nhận số nguyên dương.
+- Mật khẩu: `secret()` từ chối giá trị mẫu (`doi_mat_khau…`) và chuỗi ngắn hơn 16 ký tự.
+- Luật nghiệp vụ mà người dùng có thể muốn chỉnh → đưa vào `config` (vd `orders.maxActiveHoldsPerUser`),
+  thêm dòng ghi chú vào `.env.example`, và **cố định giá trị trong `test/helpers/env.ts`**
+  để test không phụ thuộc máy.
+
+### 5.3 Lỗi
+```ts
+// Lỗi nghiệp vụ có chủ đích: ném AppError, error handler trong app.ts lo phần còn lại
+throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, không đủ ${qty}`);
+```
+- Mọi lỗi trả về **một định dạng**: `{ "error": { "code": "MA_IN_HOA", "message": "tiếng Việt" } }`.
+- `code` là thứ cho máy đọc, nên **ổn định**. `message` cho người đọc.
+- Lỗi bất ngờ (`throw new Error`) → 500 `INTERNAL_ERROR`, chi tiết chỉ vào log.
+
+| Mã | Khi nào | Ví dụ code |
+| --- | --- | --- |
+| 200 | Đọc thành công; **gửi lại cùng Idempotency-Key** | header `idempotent-replayed: true` |
+| 201 | Tạo mới | đơn mới |
+| 400 | Đầu vào sai | `VALIDATION_ERROR`, `TOO_MANY_TICKETS`, `MIXED_EVENTS`, `INVALID_HOST` |
+| 401 | Chưa xác định được là ai | `UNAUTHENTICATED` |
+| 403 | Biết là ai/từ đâu nhưng không được phép | `ORIGIN_NOT_ALLOWED`, `CROSS_SITE_REQUEST_BLOCKED` |
+| 404 | Không có, **hoặc có nhưng không được biết** | `ORDER_NOT_FOUND` (đơn người khác), `TICKET_TYPE_NOT_FOUND` (sự kiện nháp) |
+| 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS` |
+| 415 | Body không phải JSON | `UNSUPPORTED_MEDIA_TYPE` |
+| 422 | Hiểu yêu cầu nhưng mâu thuẫn | `IDEMPOTENCY_KEY_REUSED` |
+| 500 | Lỗi bất ngờ | `INTERNAL_ERROR` |
+| 503 | Tạm thời không phục vụ được (DB chết) | `/ready` |
+
+**Nguyên tắc 404 thay cho 403:** khi việc trả 403 tự nó đã **xác nhận** tài nguyên tồn tại
+(đơn của người khác, sự kiện nháp), trả 404 **giống hệt** trường hợp không tồn tại.
+
+### 5.4 SQL
+- Luôn có tham số `$1`. Mảng thì dùng `unnest($1::bigint[], $2::int[])` để chèn nhiều dòng trong 1 câu.
+- **Kiểm tra và ghi trong cùng một câu** khi có thể (§6.1):
+  `UPDATE … SET x = x + $2 WHERE id = $1 AND x + $2 <= limit RETURNING …`
+- Dùng `RETURNING` để khỏi phải `SELECT` lại.
+- `BIGINT` và `NUMERIC` được `db.ts` chuyển sang `number`, và báo lỗi nếu vượt `MAX_SAFE_INTEGER`.
+  Mọi id nhận từ URL hoặc body phải có schema `maximum: Number.MAX_SAFE_INTEGER`.
+- Nhiều câu ghi liên quan → **bắt buộc** `withTransaction`. Bên trong chỉ dùng `client`, không dùng `pool`.
+- Viết kiểu cho dòng trả về: `client.query<{ id: number; name: string }>(…)`.
+
+### 5.5 Route
+```ts
+const idSchema = { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER } as const;
+
+app.post<{ Body: { items: OrderItemInput[] } }>("/api/orders", {
+  schema: { body: {
+    type: "object", required: ["items"],
+    additionalProperties: false,          // trường lạ (price, total...) bị BỎ, không tới được service
+    properties: { items: { type: "array", minItems: 1, maxItems: 4, items: { ... } } },
+  } },
+}, async (request, reply) => {
+  const userId = getUserId(request);      // 1. ai gọi
+  /* 2. header đặc biệt */                 // 3. gọi service
+  const { order, replayed } = await createHeldOrder({ userId, idempotencyKey: key, items: request.body.items });
+  return reply.code(replayed ? 200 : 201).send({ order });   // 4. chọn mã HTTP
+});
+```
+- Mọi giới hạn số (`minItems`, `maximum`…) đặt ngay trong schema, để chặn trước khi chạm code.
+- Hằng số dùng chung giữa route và service thì `export` từ service (vd `MAX_TICKETS_PER_ORDER`).
+
+### 5.6 Migration
+- Tên `NNN_mo_ta_ngan.sql` (3 chữ số, chữ thường, `_`). Không viết `BEGIN/COMMIT` (runner đã tự bọc transaction).
+- Đặt tên constraint rõ ràng (`CONSTRAINT sold_not_over_total CHECK (...)`), vì code bắt lỗi theo tên
+  (`isUniqueViolation(err, "uq_orders_user_idempotency")`).
+- Mỗi bảng mới: tự trả lời **5 câu hỏi thiết kế** (§7.1) trước khi viết.
+- Runner (`scripts/lib/migrator.ts`): advisory lock, bảng `schema_migrations`, checksum sha256
+  (chuẩn hóa CRLF→LF, bỏ BOM), phát hiện file bị sửa, thiếu hoặc sai thứ tự.
+- Bảng mới tự có quyền `SELECT/INSERT/UPDATE` cho `app` (nhờ `ALTER DEFAULT PRIVILEGES` trong 002).
+
+### 5.7 Comment
+- Tiếng Việt. Giải thích **vì sao** và **cái bẫy**, không diễn lại code.
+- Khối quan trọng dùng khung `// ----` kèm đánh số ①②③ khớp với giải thích cho người dùng.
+- Ví dụ tốt (trong `services/orders.ts`):
+  ```ts
+  // Bẫy "đếm rồi mới tạo": 10 request song song cùng đếm khi chưa ai COMMIT
+  // -> tất cả thấy 0 -> tạo 10 đơn. Nên trước khi đếm phải lấy KHÓA THEO USER.
+  ```
+
+---
+
+## 6. Các tình huống khó và cách tư duy để giải
+
+Mỗi mục theo cùng khuôn: **Bối cảnh → Cách ngây thơ → Vì sao sai (dòng thời gian) → Giải pháp →
+Bằng chứng (test) → Bài học tổng quát.** Khi gặp vấn đề mới, hãy tự đi qua đúng khuôn này.
+
+### 6.1 Bán quá số vé (100 người tranh 10 vé)
+**Bối cảnh:** còn 1 vé, nhiều người bấm mua cùng lúc.
+
+**Cách ngây thơ:**
+```ts
+const { rows } = await pool.query("SELECT total_qty - sold_qty AS left FROM ticket_types WHERE id=$1", [id]);
+if (rows[0].left >= qty) await pool.query("UPDATE ticket_types SET sold_qty = sold_qty + $2 WHERE id=$1", [id, qty]);
+```
+**Vì sao sai:**
+```
+t1  A: SELECT → còn 1          B: SELECT → còn 1
+t2  A: 1 >= 1 → UPDATE         B: 1 >= 1 → UPDATE
+→ bán 2 vé khi chỉ còn 1
+```
+**Giải pháp:** gộp kiểm tra và ghi vào **một câu**:
+```sql
+UPDATE ticket_types tt SET sold_qty = tt.sold_qty + $2
+  FROM events e
+ WHERE tt.id = $1 AND e.id = tt.event_id AND e.status = 'on_sale'
+   AND tt.price IS NOT NULL
+   AND tt.sold_qty + $2 <= tt.total_qty
+RETURNING tt.id, tt.name, tt.price, tt.event_id
+```
+Postgres khóa dòng khi `UPDATE`. B phải **chờ** A commit, rồi (ở mức READ COMMITTED) **đánh giá lại
+`WHERE` trên dữ liệu mới**, thấy hết vé và trả 0 dòng. 0 dòng thì gọi `explainReserveFailure` để chọn 404 hay 409.
+
+**Lớp phòng thủ thứ hai:** `CHECK (sold_qty <= total_qty)` trong DB. Phá thử bằng cách bỏ điều kiện
+trong `WHERE`: CHECK vẫn chặn được bán dư, nhưng API trả 500 thay vì 409. Vậy CHECK là lưới an toàn,
+còn điều kiện `WHERE` mới cho ra hành vi đúng.
+
+**Bằng chứng:** test "100 người cùng lúc tranh 10 vé" → đúng 10 × 201 và 90 × 409, `sold_qty = 10`.
+
+**Bài học:** *hễ thấy "đọc → quyết định → ghi" trên dữ liệu dùng chung, hãy biến nó thành một câu
+ghi có điều kiện.* Đây là khuôn quan trọng nhất của dự án.
+
+### 6.2 Trừ vé oan khi một phần của đơn thất bại
+**Bối cảnh:** đơn gồm 1 Gold + 1 Premium. Gold trừ được, Premium hết vé.
+
+**Cách ngây thơ:** gọi `pool.query` lần lượt cho từng loại vé. Gold đã bị trừ thật, đơn thì không tạo được.
+
+**Giải pháp:** `withTransaction`. Mọi `UPDATE` và `INSERT` của một đơn nằm trên **một kết nối**
+giữa `BEGIN` và `COMMIT`. Bất kỳ `throw` nào cũng dẫn tới `ROLLBACK` toàn bộ.
+
+**Cái bẫy kèm theo:** `pool.query("BEGIN")` rồi `pool.query("UPDATE…")` **không phải** transaction,
+vì mỗi lần có thể mượn một kết nối khác nhau. Còn tệ hơn: kết nối đang mở `BEGIN` dở dang bị trả về pool,
+và request sau chạy nhầm trong transaction của người khác. `withTransaction` giữ **một** client
+và luôn `release` trong `finally`. Nếu `ROLLBACK` cũng lỗi thì `release(true)` để hủy hẳn kết nối hỏng.
+
+**Bằng chứng:** test "một dòng hết vé → cả đơn bị hủy, dòng còn vé KHÔNG bị trừ oan".
+Thêm bất biến chạy sau **mọi** test: `sold_qty` = tổng `order_items.qty`.
+
+### 6.3 Deadlock khi hai đơn khóa nhiều loại vé
+**Bối cảnh:** đơn A [Silver, Standard], đơn B [Standard, Silver] chạy cùng lúc.
+```
+t1  A khóa Silver          B khóa Standard
+t2  A chờ Standard         B chờ Silver      → vòng chờ = DEADLOCK
+```
+Postgres phát hiện sau khoảng 1 giây và hủy một bên (lỗi `40P01`), khách nhận 500.
+
+**Giải pháp:** `normalizeItems` **sắp xếp theo `ticket_type_id` tăng dần** trước khi khóa.
+Mọi giao dịch khóa theo cùng một thứ tự toàn cục nên không thể có vòng chờ, chỉ có xếp hàng.
+
+**Mở rộng:** khi có nhiều loại khóa, phải có **một thứ tự duy nhất cho tất cả**. Hiện tại:
+**khóa user (advisory) → các dòng `ticket_types` theo id tăng dần.** Code mới nào cũng phải theo đúng thứ tự này.
+
+**Bằng chứng:** test "100 đơn chéo thứ tự → toàn 201". Deadlock phụ thuộc thời điểm, nên test
+không đảm bảo bắt được lần nào cũng như lần nào. Quy tắc sắp xếp phải được giữ bằng kỷ luật code và comment.
+
+### 6.4 Chống tạo đơn trùng (Idempotency-Key)
+**Bối cảnh:** mạng lag, khách bấm "Mua" 2 lần; hoặc client tự gửi lại khi hết thời gian chờ.
+
+**Thiết kế gồm 6 thành phần:**
+1. **Client tự sinh** mã (UUID) cho mỗi *ý định mua*.
+2. Gửi lại thì **dùng lại đúng mã đó**.
+3. Mã chỉ duy nhất **trong phạm vi một user**: `UNIQUE (user_id, idempotency_key)`.
+   User khác dùng trùng chuỗi vẫn không ảnh hưởng nhau, và không dò được đơn của nhau.
+4. **Vân tay yêu cầu** (`request_hash` = sha256 danh sách vé đã chuẩn hóa).
+   Cùng mã nhưng khác nội dung thì trả **422**, không lặng lẽ trả đơn cũ.
+5. Lưu mã **trong cùng transaction** với đơn. Hoặc có cả hai, hoặc không có gì.
+6. (Sau này) mã có thời hạn và được dọn dẹp.
+
+**Luồng 3 lớp:**
+```
+① đường nhanh: tìm đơn theo (user, key) → có thì replay (200 hoặc 422)
+② transaction: khóa user → KIỂM TRA LẠI key (request cùng mã có thể vừa commit) → tạo đơn
+③ lưới an toàn: bắt lỗi 23505 trên uq_orders_user_idempotency → tìm đơn bên thắng → replay
+```
+**Vì sao cần ③ dù đã có ①:** hai request cùng mã đến cùng lúc thì cả hai đều qua ① (chưa thấy gì).
+Chỉ ràng buộc `UNIQUE` của DB mới chặn tuyệt đối được. Bên thua đã `ROLLBACK`, nên số vé nó trừ cũng được hoàn lại.
+
+**Phải chuẩn hóa trước khi băm:** `[Silver, Gold]` và `[Gold, Silver]` là cùng một yêu cầu, nên phải sắp xếp trước.
+
+**Bằng chứng:** "20 request cùng mã song song → 1 × 201 + 19 × 200, `sold_qty` chỉ tăng một lần".
+
+**Bài học:** *code kiểm tra để trả lời nhanh và thân thiện; DB giữ luật để đúng tuyệt đối.*
+
+### 6.5 Bot giữ hết vé (giới hạn số đơn đang giữ mỗi người)
+**Bối cảnh:** mỗi đơn tối đa 10 vé, nhưng đổi mã là tạo được đơn mới. Bot tạo 30 đơn và giữ sạch kho
+mà không trả tiền (OWASP gọi là *denial of inventory*). Luật: mỗi user tối đa `N` đơn `held` chưa hết hạn
+(`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2).
+
+**Cách ngây thơ:** `SELECT count(*)` → nếu < N thì tạo đơn.
+
+**Vì sao sai:**
+```
+t1  Req1..Req10 (cùng user, mỗi cái một mã) đều đếm → 0   (chưa ai COMMIT, nên không thấy nhau)
+t2  tất cả 0 < 2 → tạo đơn            → 10 đơn
+```
+`UNIQUE` không giúp được vì đây là luật **đếm** ("tối đa N"), không phải luật **trùng**.
+(Mẹo riêng cho N = 1: `UNIQUE` index một phần `ON orders(user_id) WHERE status='held'`.)
+
+**Các phương án đã cân nhắc:**
+| Cách | Ưu | Nhược | Chọn |
+| --- | --- | --- | --- |
+| A. Khóa theo user rồi mới đếm | Đơn giản, đúng, dùng ngay được | Các request của cùng user phải xếp hàng (chấp nhận được) | ✅ |
+| B. Cột đếm `users.active_holds` + `UPDATE … WHERE active_holds < N` | Nhanh, cùng khuôn với §6.1 | Chưa có bảng users; phải nhớ giảm đúng mọi chỗ | Cân nhắc ở phase 5 |
+| C. Mức cô lập SERIALIZABLE | DB tự phát hiện | Phải tự thử lại khi gặp lỗi 40001, khó hiểu | ✗ |
+| D. Rate limit (Redis, Nginx) | Chặn ở cửa | Chỉ là lớp bổ sung, không thay luật nghiệp vụ | Phase 6, 9 |
+
+**Giải pháp (trong `reserveAndCreate`, theo thứ tự):**
+```ts
+await client.query("SELECT pg_advisory_xact_lock($1, hashint8($2::bigint))", [HOLD_LOCK_NAMESPACE, userId]);
+// kiểm tra lại mã chống trùng SAU khi có khóa → có rồi thì return null → caller replay (200)
+// đếm đơn held có expires_at > now() → >= limit thì throw AppError(409, "TOO_MANY_ACTIVE_HOLDS")
+// rồi mới trừ vé (khóa dòng vé theo id tăng dần)
+```
+- Advisory lock dạng 2 số `(namespace, hash)` tự nhả khi COMMIT hoặc ROLLBACK. Không đụng khóa
+  của migration runner (dạng 1 số). Hai user trùng hash chỉ phải chờ nhau, kết quả vẫn đúng.
+- Đếm `expires_at > now()` nên đơn quá hạn không bị tính, dù worker phase 4 chưa chạy.
+- Đặt kiểm tra **trước** khi trừ vé: request bị từ chối không khóa dòng vé nào.
+
+**Cái bẫy chỉ nhìn ra khi nghĩ thêm một bước:** user đang giữ 1 đơn, bấm 10 lần **cùng mã**.
+Request đầu tạo đơn thứ 2. Nếu không kiểm tra lại mã sau khi có khóa, 9 request còn lại đếm ra 2 và nhận
+**409**, trong khi đúng ra phải là 200 kèm đơn vừa tạo. ⇒ Khi thêm một luật mới, **phải chạy lại trong đầu
+mọi kịch bản của luật cũ** (idempotency) xem chúng còn đúng không.
+
+**Bằng chứng:** 6 test. Quan trọng nhất là "10 request song song khác mã → 2 × 201 + 8 × 409" và
+"đang giữ 1 đơn, 10 request cùng mã → 1 × 201 + 9 × 200". Phá thử: bỏ dòng khóa → `actual: 10, expected: 2`.
+
+### 6.6 Không tin giá client và chụp giá lúc mua
+- Client chỉ gửi `ticket_type_id` và `qty`. Schema đặt `additionalProperties: false`, nên `price` hay
+  `total` gửi lên bị bỏ trước khi vào code. Giá lấy từ `RETURNING tt.price` trong chính câu trừ vé,
+  nên giá và số lượng là **cùng một thời điểm**.
+- `order_items.unit_price` lưu **giá lúc mua**. Ban tổ chức đổi giá sau đó thì đơn cũ không đổi
+  (giống dòng hàng trong đơn Shopee, giá vé máy bay đã chốt, hóa đơn không sửa được).
+- Chưa làm: chụp **tên** loại vé (đổi "Gold" thành "VIP" thì đơn cũ hiện tên mới).
+
+### 6.7 IDOR: xem đơn của người khác
+- `getOrderForUser(userId, orderId)` lọc `WHERE o.user_id = $1 AND o.id = $2`.
+  **Không bao giờ** "tìm theo id rồi kiểm tra chủ".
+- Đơn của người khác trả 404 **giống hệt từng byte** đơn không tồn tại. Có test so sánh hai body.
+- Áp dụng cho **mọi** endpoint sau này (`/api/orders/:id/pay`, `/api/tickets`…).
+
+### 6.8 CSRF và DNS rebinding (`security.ts`)
+**CSRF:** trang `evil.example` tự gửi form tới API, và trình duyệt **tự đính kèm cookie** của nạn nhân.
+Form HTML chỉ gửi được `text/plain`, urlencoded và multipart mà không cần preflight.
+- ① Bỏ parser `text/plain` → chỉ nhận JSON → form giả JSON nhận 415.
+- ② POST/PUT/PATCH/DELETE: `Sec-Fetch-Site: cross-site` → 403; có `Origin` mà không nằm trong
+  `ALLOWED_ORIGINS` (kể cả `"null"`) → 403. Hai header này **trình duyệt tự gắn, JavaScript không sửa được**.
+  Không có `Origin` (curl, server gọi server) thì cho qua, vì đó không phải trình duyệt nên không có cookie để mượn.
+- Không bật CORS.
+
+**DNS rebinding:** tên miền của kẻ xấu đổi DNS trỏ về `127.0.0.1`. Trình duyệt tưởng là cùng nguồn
+nên cho trang độc đọc API trên máy nạn nhân. Nhưng trình duyệt vẫn gửi `Host: evil.example`.
+- ③ `Host` phải nằm trong `ALLOWED_HOSTS` (so sánh chữ thường), nếu không thì 400.
+
+Thứ tự trong `onRequest`: Host → (với method ghi) Sec-Fetch-Site → Origin. Chạy **trước** đọc body,
+schema, xác thực và DB. Có test chứng minh 403 xảy ra trước 401.
+
+### 6.9 Số quá lớn gây lỗi 500
+`/api/events/9223372036854775808` vượt BIGINT của Postgres → lỗi DB → 500. Sửa: schema
+`maximum: Number.MAX_SAFE_INTEGER` → 400 ngay ở cửa. **Bài học:** mọi đầu vào số phải có cả cận dưới
+và cận trên. Đi tìm các giá trị biên (0, âm, rất lớn, chữ, rỗng) là việc phải làm cho mọi đầu vào.
+
+### 6.10 Liveness và readiness
+- `/health`: tiến trình còn sống không, **không** kiểm tra DB. Nếu có kiểm tra DB, khi DB chết
+  hệ thống giám sát sẽ restart API liên tục, mà restart API không chữa được DB, lại còn gây thundering herd.
+- `/ready`: `SELECT 1`. Lỗi thì trả 503 và ghi log, client không thấy chi tiết. Load balancer
+  ngừng gửi khách tới, không restart.
+
+### 6.11 Quyền tối thiểu cho user DB
+- `app`: `SELECT/INSERT/UPDATE` trên bảng nghiệp vụ. Không có `DELETE/TRUNCATE/DROP/ALTER`,
+  không có quyền gì trên `schema_migrations`. API bị chiếm thì kẻ tấn công cũng không xóa được dữ liệu.
+- **Permission** (ai được làm gì, GRANT) và **constraint** (dữ liệu được phép trông như thế nào, CHECK)
+  là hai lớp khác nhau, cần cả hai.
+- Mật khẩu `app` đồng bộ mỗi lần `db:migrate`, dùng `escapeIdentifier` và `escapeLiteral` (không ghép chuỗi).
+- Có test riêng (`db-permissions.test.ts`) chứng minh `app` **bị từ chối** khi làm những việc không được phép.
+
+### 6.12 Dữ liệu tăng mãi
+`app` không có `DELETE` và đơn không bao giờ bị xóa. Hướng xử lý (khi cần): giữ đơn `paid` theo luật kế toán;
+dọn đơn `expired` và `cancelled` sau một thời gian bằng **job riêng chạy bằng user DB riêng** chỉ có `DELETE`;
+dùng index một phần (`idx_orders_held_expires … WHERE status='held'`, đã có); archive; chia bảng theo tháng;
+bảng tổng hợp cho báo cáo. **Đừng tối ưu sớm:** 10 triệu đơn mới vào khoảng 10 GB.
+
+---
+
+## 7. Bộ câu hỏi tự kiểm tra (checklist)
+
+### 7.1 Năm câu hỏi khi tạo bảng mới
+| # | Câu hỏi | Công cụ |
+| --- | --- | --- |
+| 1 | Cái gì **không được trùng**? | `UNIQUE` (có thể là index một phần) |
+| 2 | Giá trị nào **không được sai**? | `NOT NULL`, `CHECK`, cặp ràng buộc (vd `paid` ⇔ `paid_at`) |
+| 3 | Dòng này **phải trỏ tới** dòng nào có thật? Xóa dòng cha thì sao? | `REFERENCES` (hạn chế `CASCADE` với dữ liệu tiền bạc) |
+| 4 | **Hay tìm theo** cột nào? | `INDEX`, index một phần theo trạng thái |
+| 5 | Cái gì phải **giữ nguyên lịch sử**? | Chụp giá trị vào bảng giao dịch |
+
+### 7.2 Phát hiện race condition
+Đọc từng đoạn code ghi dữ liệu và hỏi:
+1. Có đoạn **đọc → quyết định → ghi** trên dữ liệu người khác cũng ghi không?
+2. Nếu 2 (hoặc 100) request chạy **đúng giữa** bước đọc và bước ghi thì sao? **Vẽ dòng thời gian.**
+3. Sửa theo thứ tự ưu tiên:
+   - Gộp thành **một câu ghi có điều kiện** (§6.1)?
+   - Luật trùng → **UNIQUE** + bắt lỗi 23505 (§6.4)?
+   - Luật đếm hay luật tổng hợp → **khóa** đúng phạm vi rồi mới đọc (§6.5)?
+   - Hoặc SERIALIZABLE kèm thử lại.
+4. Có khóa mới thì nó nằm ở đâu trong **thứ tự khóa toàn cục**? (§6.3)
+5. Viết test `Promise.all` với số lượng đủ lớn (10–100) và kiểm tra **con số chính xác**, không chỉ "không lỗi".
+
+### 7.3 Bảo mật cho mỗi endpoint mới
+- [ ] Schema: kiểu, cận trên và dưới, `additionalProperties: false`, độ dài chuỗi.
+- [ ] Ai được gọi? Dữ liệu có lọc theo `user_id` không? Tài nguyên của người khác trả 404?
+- [ ] Có nhận giá trị mà server phải tự tính không (giá, tổng, trạng thái)?
+- [ ] Method ghi có qua lớp chặn CSRF không? (tự động nếu dùng POST/PUT/PATCH/DELETE)
+- [ ] GET có làm thay đổi dữ liệu không? (**không bao giờ được**)
+- [ ] SQL có tham số? Có cần transaction? Có race (§7.2)?
+- [ ] Lỗi có lộ thông tin nội bộ hoặc sự tồn tại của dữ liệu ẩn không?
+- [ ] Có thể bị lạm dụng hàng loạt (bot, spam) không? Giới hạn ở đâu?
+- [ ] User DB `app` có đủ quyền (và **chỉ đủ**) không?
+
+### 7.4 Trước khi báo "xong"
+- [ ] `npm run typecheck` sạch; `npm test` đạt toàn bộ (ghi rõ con số, vd 74/74)
+- [ ] Đã phá thử dòng code then chốt và thấy test đỏ
+- [ ] README / `.env.example` đã cập nhật
+- [ ] `git status`: không có file lạ, không có `.env`
+- [ ] Giải thích cho người dùng kèm câu hỏi kiểm tra; **chưa commit nếu chưa được yêu cầu**
+
+---
+
+## 8. Kiểm thử: chứng minh chứ không phải hy vọng
+
+- **Framework:** `node:test` + `app.inject()` (gửi request trong bộ nhớ, không cần mở cổng).
+- **DB riêng** `ticket_seller_test`. `test/helpers/env.ts` **phải là import đầu tiên** trong mọi file test,
+  vì nó đặt `POSTGRES_DB`, `NODE_ENV=test`, `ALLOWED_HOSTS=localhost:80` (`app.inject` gửi Host này),
+  `ALLOWED_ORIGINS=https://ticket.example`, `MAX_ACTIVE_HOLDS_PER_USER=2` **trước khi** `config.ts` được đọc.
+- `before`: tạo DB nếu chưa có, xóa schema, chạy migration. `beforeEach`: chạy `seed.sql`
+  (TRUNCATE + dữ liệu mẫu). `afterEach`: kiểm tra bất biến `sold_qty`.
+- `--test-concurrency=1`: các file test chạy lần lượt vì dùng chung một DB.
+- Test ghi dữ liệu dùng `adminPool` để dựng tình huống (vd `setTotalQty`, giả lập đơn quá hạn).
+- Mỗi test tự đặt `user` khác nhau khi cần tách biệt (7, 8, 500, 900, 1000+i…).
+
+**Khuôn test race:**
+```ts
+const results = await Promise.all(Array.from({ length: 10 }, () => postOrder({ user: 900, items: gold(2) })));
+const codes = results.map((r) => r.statusCode);
+assert.equal(codes.filter((c) => c === 201).length, 2);   // con số CHÍNH XÁC
+assert.equal(codes.filter((c) => c === 409).length, 8);
+assert.equal(await soldQty(TT.rockGold), 4);                // kiểm tra cả DB, không chỉ HTTP
+```
+
+**Mutation testing bằng tay (bắt buộc với logic quan trọng):** tạm xóa hoặc comment dòng then chốt,
+chạy test, phải thấy test đỏ, rồi khôi phục. Đã làm với: điều kiện `sold_qty + qty <= total_qty`,
+việc bỏ parser `text/plain`, advisory lock theo user.
+
+**Thiết kế test cẩn thận:** trước khi chạy test race, kiểm tra **dữ liệu đầu vào thật sự cho phép
+kết quả mong đợi** (xem §9 lỗi số 1).
+
+---
+
+## 9. Những sai lầm đã mắc và bài học
+
+| # | Sai lầm | Bài học |
+| --- | --- | --- |
+| 1 | Test "cùng mã" bằng tay dùng loại vé **đã hết** từ test trước → ra 15 × 409, tưởng code lỗi | Kiểm tra trạng thái dữ liệu trước khi kết luận. Nhận sai thẳng thắn với người dùng |
+| 2 | `seed.sql` TRUNCATE thiếu `orders` → còn đơn mồ côi trỏ vào vé đã xóa | Có bảng mới thì rà lại mọi script dọn dữ liệu |
+| 3 | Migration có BOM (do PowerShell ghi) → Postgres báo lỗi cú pháp | Đọc file SQL qua `readSqlFile` (bỏ BOM); checksum chuẩn hóa CRLF |
+| 4 | Script in nguyên stack trace khi thiếu env | Bọc `main()` bằng try/catch, in một dòng `❌` dễ hiểu |
+| 5 | Gợi ý "chạy db:migrate trước" hiện cả với lỗi không liên quan | Chỉ gợi ý khi đúng loại lỗi (`does not exist`) |
+| 6 | id quá lớn → 500 | Mọi đầu vào số cần cận trên |
+| 7 | API không chạy vì container Postgres đã tắt | Gặp lỗi kết nối thì kiểm tra `docker ps` trước |
+| 8 | `setErrorHandler` đặt sau `register` thì plugin dùng handler mặc định | Trong Fastify, cài error handler **trước** khi register route |
+| 9 | Khi thêm giới hạn đơn suýt làm hỏng idempotency (409 thay vì 200) | Thêm luật mới → chạy lại mọi kịch bản của luật cũ |
+| 10 | PowerShell 5.1 đọc sai file `.ps1` tiếng Việt không có BOM | Script PowerShell có tiếng Việt thì lưu UTF-8 **có** BOM |
+
+---
+
+## 10. Lộ trình tiếp theo và bẫy đã thấy trước
+
+### Việc ngay tiếp theo: chặn mua vé sự kiện đã diễn ra
+- Thêm `AND e.starts_at > now()` vào câu trừ vé, và vào `explainReserveFailure` (trả 404 hoặc mã riêng, cần quyết).
+- Danh sách `GET /api/events` cũng nên ẩn sự kiện đã qua.
+- Dời ngày trong `db/seed.sql` ra xa (hiện là 20/12/2026 và 27/12/2026), hoặc tính tương đối
+  (`now() + interval '30 days'`) để seed không "hết hạn".
+- Test: sự kiện có `starts_at` trong quá khứ thì không mua được.
+
+### Phase 3: thanh toán giả lập, xuất vé
+- `POST /api/orders/:id/pay`. **Chuyển trạng thái bằng câu ghi có điều kiện:**
+  `UPDATE orders SET status='paid', paid_at=now() WHERE id=$1 AND user_id=$2 AND status='held' AND expires_at > now() RETURNING …`
+  0 dòng thì tìm lý do: không phải của mình hoặc không có (404), đã trả (replay 200), hết hạn (409).
+- Thanh toán cũng cần **Idempotency-Key** (không trừ tiền hai lần). Truyền mã xuống cổng thanh toán.
+- Bảng `tickets`: một dòng mỗi tấm vé, sinh **trong cùng transaction** với việc chuyển sang `paid`.
+  Mã vé dùng `crypto.randomBytes` (≥ 128 bit) hoặc UUID v4, **không** dùng id tự tăng (đoán được).
+  `UNIQUE(code)`. Chỉ chủ đơn xem được (`GET /api/tickets`).
+- Race cần test: thanh toán đúng lúc hết hạn; thanh toán hai lần song song.
+
+### Phase 4: worker nhả vé hết hạn
+- Chọn đơn: `SELECT id FROM orders WHERE status='held' AND expires_at <= now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`
+  (nhiều worker không lấy trùng việc; dùng index một phần đã có).
+- `UPDATE orders SET status='expired' WHERE id = ANY($1) AND status='held'` rồi trả `sold_qty`:
+  **gom theo `ticket_type_id` và cập nhật theo id tăng dần** (đúng thứ tự khóa §6.3).
+- Thanh toán và worker tranh nhau cùng một đơn: cả hai đều có điều kiện `status='held'`
+  nên **chỉ một bên thắng**. Phải có test cho trường hợp này.
+- Sửa bất biến trong test: `sold_qty` = tổng `qty` của các đơn `held` và `paid`.
+- Lỗi deadlock (`40P01`) hoặc serialization (`40001`) lúc này có thể đáng để **thử lại tự động** vài lần.
+
+### Phase 5: đăng nhập
+- Bảng `users` (email UNIQUE, chuyển chữ thường), băm mật khẩu bằng **argon2id** hoặc bcrypt.
+- Phiên: cookie `HttpOnly; Secure; SameSite=Lax`. Xóa `X-User-Id`.
+- Migration mới: `orders.user_id REFERENCES users(id)`.
+- Chống dò mật khẩu: rate limit, thông báo lỗi chung chung ("sai email hoặc mật khẩu").
+- Có thể chuyển giới hạn đơn sang cách B (cột đếm trong `users`).
+
+### Phase 6–9
+- Redis: cache số vé còn lại (đường đọc), rate limit. Postgres vẫn là nguồn sự thật.
+- Phase 7 SPA: hiển thị bằng `textContent`, **không** dùng `innerHTML` với dữ liệu người dùng; header CSP;
+  thêm origin của frontend vào `ALLOWED_ORIGINS`. Người dùng muốn **tự viết DOM** và tự tấn công XSS
+  để học, nên hướng dẫn chứ đừng làm hộ hết.
+- Phase 8: Dockerfile (user không phải root), Nginx, HTTPS, `ALLOWED_HOSTS` là tên miền thật.
+- CI: typecheck, test, `npm audit`, quét bí mật (gitleaks).
+
+---
+
+## 11. Lệnh thường dùng
+
+```bash
+# Postgres
+docker compose up -d                    # chạy (lần đầu)
+docker start ticket-postgres            # bật lại nếu container đã tắt
+docker ps                               # kiểm tra đang chạy
+
+# trong thư mục api/
+npm run dev                             # chạy API, tự khởi động lại khi sửa
+npm run typecheck                       # kiểm tra kiểu
+npm test                                # toàn bộ test (DB ticket_seller_test)
+npm run db:migrate                      # chạy migration mới + đồng bộ mật khẩu app
+npm run db:seed                         # đổ lại dữ liệu mẫu (dev)
+npm run db:reset                        # xóa sạch + migrate + seed (dev)
+
+# Thử API bằng tay
+curl http://127.0.0.1:3000/api/events
+curl -X POST http://127.0.0.1:3000/api/orders \
+  -H "Content-Type: application/json" -H "X-User-Id: 7" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"items":[{"ticket_type_id":2,"qty":2}]}'
+```
+Trên Windows: shell chính là PowerShell 5.1 (không có `&&`), có thể dùng Git Bash.
+Đường dẫn repo có ký tự tiếng Việt, nên luôn đặt đường dẫn trong dấu nháy.
+
+---
+
+## 12. Thuật ngữ
+
+| Thuật ngữ | Nghĩa ngắn |
+| --- | --- |
+| Transaction | Nhóm câu lệnh "hoặc tất cả, hoặc không gì cả" (BEGIN … COMMIT/ROLLBACK) |
+| Row lock | `UPDATE` khóa dòng đó tới khi transaction kết thúc; người khác phải chờ |
+| READ COMMITTED | Mức cô lập mặc định: chỉ thấy dữ liệu đã commit; `UPDATE` bị chờ sẽ đánh giá lại `WHERE` |
+| Race condition | Kết quả sai khi các thao tác song song chen vào giữa nhau |
+| Check-then-act | Kiểu race "kiểm tra rồi mới làm" có khoảng hở ở giữa |
+| Deadlock | Hai bên giữ khóa và chờ khóa của nhau; Postgres hủy một bên (40P01) |
+| Advisory lock | Khóa "ảo" do ứng dụng tự đặt tên; bản `_xact_` tự nhả cuối transaction |
+| Idempotency | Gửi lại một yêu cầu nhiều lần cho cùng kết quả như gửi một lần |
+| IDOR | Đổi id trong URL để xem hoặc sửa dữ liệu của người khác |
+| CSRF | Trang lạ mượn trình duyệt (và cookie) của nạn nhân để gửi request ghi |
+| DNS rebinding | Tên miền lạ trỏ về 127.0.0.1 để đọc dịch vụ nội bộ trên máy nạn nhân |
+| Least privilege | Mỗi thành phần chỉ có đúng quyền nó cần |
+| Fail fast | Cấu hình sai thì dừng ngay lúc khởi động, không chạy với trạng thái sai |
+| Mutation test | Cố tình phá code để chắc chắn test phát hiện được |
+| Invariant (bất biến) | Điều luôn phải đúng (vd `sold_qty` = tổng vé trong đơn) |
+| Liveness / Readiness | "Còn sống?" (restart nếu không) / "Phục vụ được?" (ngừng gửi khách nếu không) |
+| Snapshot giá | Chép giá vào đơn lúc mua, không tra lại bảng giá về sau |
