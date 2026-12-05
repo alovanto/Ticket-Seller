@@ -30,6 +30,12 @@
 > | Chuyển giao AI (tạm) | `AGENTS.md`: nguồn sự thật và phạm vi, bất biến, bảng "sửa file nào đọc mục nào", khối phân tích tác động, phá thử an toàn. Thêm `opencode.json` tự nạp file này. Sửa các chỗ mâu thuẫn trong file này |
 > | Đặc tả | `Design.md` §12: quyết định đã chốt + nhật ký điều chỉnh theo phase |
 >
+> **Nhật ký ngày 2026-12-06**: request ID + schema cho response
+>
+> | Loại | Nội dung |
+> | --- | --- |
+> | **Code chính** | `X-Request-Id` (UUID) trên mọi response, `request_id` trong body lỗi; schema response cho mọi route (`api/src/schemas/common.ts`); 13 test hợp đồng (`test/contract.test.ts`, 93 test) |
+>
 > Hash của các commit: **xem `git log`**. Tài liệu không ghi "đã/chưa commit" nữa vì chữ đó dễ cũ.
 > Xóa các file tạm **không** ảnh hưởng gì tới code.
 
@@ -281,7 +287,11 @@ orders (user_id, status: held|paid|expired|cancelled, total, idempotency_key, re
 // Lỗi nghiệp vụ có chủ đích: ném AppError, error handler trong app.ts lo phần còn lại
 throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, không đủ ${qty}`);
 ```
-- Mọi lỗi trả về **một định dạng**: `{ "error": { "code": "MA_IN_HOA", "message": "tiếng Việt" } }`.
+- Mọi lỗi trả về **một định dạng**: `{ "error": { "code": "MA_IN_HOA", "message": "tiếng Việt", "request_id": "<uuid>" } }`.
+- Body lỗi **chỉ** được tạo bởi `errorBody()` trong `app.ts` (error handler + not found). Route **không** tự
+  `reply.code(4xx).send({ error })`, mà `throw new AppError(...)`. Nhờ vậy không route nào quên `request_id`.
+- `request_id` = `request.id` = header `X-Request-Id` = trường `reqId` trong log. Server **luôn tự sinh**
+  (`requestIdHeader: false`), không nhận từ client (chống log injection). Test: `test/contract.test.ts`.
 - `code` là thứ cho máy đọc, nên **ổn định**. `message` cho người đọc.
 - Lỗi bất ngờ (`throw new Error`) → 500 `INTERNAL_ERROR`, chi tiết chỉ vào log.
 
@@ -330,6 +340,11 @@ app.post<{ Body: { items: OrderItemInput[] } }>("/api/orders", {
 });
 ```
 - Mọi giới hạn số (`minItems`, `maximum`…) đặt ngay trong schema, để chặn trước khi chạm code.
+- **Mọi route phải có `schema.response`** (DTO ra) cho từng mã thành công, cộng `...errorResponses` cho 4xx/5xx.
+  Fastify chỉ gửi các trường đã khai báo -> trường nội bộ không lộ. Nhưng schema ra **không báo lỗi**
+  khi thiếu trường hay sai kiểu, nên test phải kiểm tra **đúng tập trường** (`sortedKeys`, xem `contract.test.ts`).
+- Schema dùng chung (`idSchema`, `idParamsSchema`, `moneySchema`, `dateTimeSchema`, `errorResponses`) lấy từ
+  `api/src/schemas/common.ts`, không định nghĩa lại trong route. Kiểu TypeScript tương ứng vẫn viết tay.
 - Hằng số dùng chung giữa route và service thì `export` từ service (vd `MAX_TICKETS_PER_ORDER`).
 
 ### 5.6 Migration

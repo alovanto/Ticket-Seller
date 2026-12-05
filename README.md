@@ -59,6 +59,19 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
 | `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
 
+## Định dạng chung của response
+
+- Mọi response có header **`X-Request-Id`** (UUID, server tự sinh): mã tra cứu của request đó trong log
+  (trường `reqId`). Server **không** nhận mã do client gửi lên.
+- Mọi lỗi có cùng dạng, kèm chính mã đó:
+
+  ```json
+  { "error": { "code": "SOLD_OUT", "message": "...", "request_id": "9f3c1a7e-..." } }
+  ```
+
+- Response chỉ chứa các trường đã khai báo trong schema của route (`api/src/routes/*`,
+  phần dùng chung ở `api/src/schemas/common.ts`).
+
 ## Lớp chặn cho mọi request (`api/src/security.ts`)
 
 | Lớp | Chặn | Kết quả |

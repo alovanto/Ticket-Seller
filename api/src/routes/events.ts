@@ -1,5 +1,13 @@
 import type { FastifyPluginAsync } from "fastify";
 import { pool } from "../db.ts";
+import { AppError } from "../errors.ts";
+import {
+  dateTimeSchema,
+  errorResponses,
+  idParamsSchema,
+  idSchema,
+  moneySchema,
+} from "../schemas/common.ts";
 
 // Kiểu dữ liệu của từng dòng trả về từ SQL (giúp TypeScript kiểm tra khi dùng)
 type EventRow = {
@@ -18,11 +26,58 @@ type TicketTypeRow = {
   available_qty: number;
 };
 
+// ---------------------------------------------------------------------------
+// DTO RA: chỉ các trường khai báo ở đây mới tới được client
+// ---------------------------------------------------------------------------
+const eventSummarySchema = {
+  type: "object",
+  required: ["id", "name", "venue", "starts_at", "status"],
+  properties: {
+    id: idSchema,
+    name: { type: "string" },
+    venue: { type: "string" },
+    starts_at: dateTimeSchema,
+    status: { type: "string" },
+  },
+} as const;
+
+const ticketTypeSchema = {
+  type: "object",
+  required: ["id", "name", "price", "total_qty", "available_qty"],
+  properties: {
+    id: idSchema,
+    name: { type: "string" },
+    price: { ...moneySchema, type: ["integer", "null"] }, // null = chưa có giá
+    total_qty: { type: "integer" },
+    available_qty: { type: "integer" },
+  },
+} as const;
+
+const eventDetailSchema = {
+  ...eventSummarySchema,
+  required: [...eventSummarySchema.required, "ticket_types"],
+  properties: {
+    ...eventSummarySchema.properties,
+    ticket_types: { type: "array", items: ticketTypeSchema },
+  },
+} as const;
+
 export const eventRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
   // GET /api/events — danh sách sự kiện ĐANG MỞ BÁN, sắp diễn ra trước
   // -------------------------------------------------------------------------
-  app.get("/api/events", async () => {
+  app.get("/api/events", {
+    schema: {
+      response: {
+        200: {
+          type: "object",
+          required: ["events"],
+          properties: { events: { type: "array", items: eventSummarySchema } },
+        },
+        ...errorResponses,
+      },
+    },
+  }, async () => {
     const { rows } = await pool.query<EventRow>(
       `SELECT id, name, venue, starts_at, status
          FROM events
@@ -38,18 +93,23 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: number } }>(
     "/api/events/:id",
     {
-      // Fastify kiểm tra :id TRƯỚC khi vào handler; sai thì tự trả 400
       schema: {
-        params: {
-          type: "object",
-          // maximum = Number.MAX_SAFE_INTEGER: số lớn hơn JS không giữ chính xác được
-          // và có thể vượt BIGINT của Postgres -> chặn ngay ở cửa (400), không để chạm DB
-          properties: { id: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },
-          required: ["id"],
+        // VÀO: Fastify kiểm tra :id TRƯỚC khi vào handler; sai thì tự trả 400.
+        // idSchema có maximum = MAX_SAFE_INTEGER: số lớn hơn JS không giữ chính xác được
+        // và có thể vượt BIGINT của Postgres -> chặn ngay ở cửa, không để chạm DB
+        params: idParamsSchema,
+        // RA
+        response: {
+          200: {
+            type: "object",
+            required: ["event"],
+            properties: { event: eventDetailSchema },
+          },
+          ...errorResponses,
         },
       },
     },
-    async (request, reply) => {
+    async (request) => {
       const { id } = request.params;
 
       // $1 là tham số: giá trị gửi riêng cho Postgres, không ghép vào chuỗi SQL
@@ -64,9 +124,7 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
 
       // Không có HOẶC đang là nháp -> đều trả 404, không để lộ sự kiện nháp có tồn tại
       if (!event) {
-        return reply.code(404).send({
-          error: { code: "EVENT_NOT_FOUND", message: "Không tìm thấy sự kiện" },
-        });
+        throw new AppError(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện");
       }
 
       const ticketResult = await pool.query<TicketTypeRow>(

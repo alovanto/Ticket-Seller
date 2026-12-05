@@ -3,6 +3,13 @@ import type { FastifyPluginAsync } from "fastify";
 import { getUserId } from "../auth.ts";
 import { AppError } from "../errors.ts";
 import {
+  dateTimeSchema,
+  errorResponses,
+  idParamsSchema,
+  idSchema,
+  moneySchema,
+} from "../schemas/common.ts";
+import {
   createHeldOrder,
   getOrderForUser,
   MAX_TICKETS_PER_ORDER,
@@ -12,7 +19,40 @@ import {
 // Idempotency-Key: 8–100 ký tự chữ/số/-/_ (một UUID là hợp lệ)
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,100}$/;
 
-const idSchema = { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER } as const;
+// ---------------------------------------------------------------------------
+// DTO RA của một đơn hàng. Trường nội bộ (request_hash, user_id, idempotency_key)
+// KHÔNG có ở đây -> dù service lỡ trả về thì Fastify cũng không gửi ra client.
+// ---------------------------------------------------------------------------
+const orderSchema = {
+  type: "object",
+  required: ["id", "status", "total", "expires_at", "created_at", "items"],
+  properties: {
+    id: idSchema,
+    status: { type: "string" },
+    total: moneySchema,
+    expires_at: dateTimeSchema,
+    created_at: dateTimeSchema,
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["ticket_type_id", "name", "qty", "unit_price"],
+        properties: {
+          ticket_type_id: idSchema,
+          name: { type: "string" },
+          qty: { type: "integer" },
+          unit_price: moneySchema,
+        },
+      },
+    },
+  },
+} as const;
+
+const orderResponseSchema = {
+  type: "object",
+  required: ["order"],
+  properties: { order: orderSchema },
+} as const;
 
 export const orderRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
@@ -47,6 +87,8 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
             },
           },
         },
+        // RA: 201 đơn mới, 200 gửi lại cùng Idempotency-Key -> cùng một hình dạng
+        response: { 200: orderResponseSchema, 201: orderResponseSchema, ...errorResponses },
       },
     },
     async (request, reply) => {
@@ -78,14 +120,17 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
   app.get<{ Params: { id: number } }>(
     "/api/orders/:id",
-    { schema: { params: { type: "object", required: ["id"], properties: { id: idSchema } } } },
-    async (request, reply) => {
+    {
+      schema: {
+        params: idParamsSchema,
+        response: { 200: orderResponseSchema, ...errorResponses },
+      },
+    },
+    async (request) => {
       const userId = getUserId(request);
       const order = await getOrderForUser(userId, request.params.id);
       if (!order) {
-        return reply.code(404).send({
-          error: { code: "ORDER_NOT_FOUND", message: "Không tìm thấy đơn hàng" },
-        });
+        throw new AppError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng");
       }
       return { order };
     },

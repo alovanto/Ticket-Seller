@@ -5,6 +5,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.ts";
 import { closeAll, resetData, setupTestDatabase } from "./helpers/db.ts";
+import { withoutRequestId } from "./helpers/http.ts";
 
 let app: FastifyInstance;
 
@@ -58,7 +59,8 @@ describe("GET /api/events/:id", () => {
     const draft = await app.inject({ method: "GET", url: "/api/events/3" });
     const missing = await app.inject({ method: "GET", url: "/api/events/999" });
     assert.equal(draft.statusCode, 404);
-    assert.deepEqual(draft.json(), missing.json()); // không lộ được là sự kiện nháp có tồn tại
+    // không lộ được là sự kiện nháp có tồn tại (request_id thì luôn khác nhau giữa 2 request)
+    assert.deepEqual(withoutRequestId(draft.json()), withoutRequestId(missing.json()));
   });
 
   for (const bad of ["abc", "0", "-1", "1.5", "9007199254740992", "99999999999999999999", "1%20OR%201=1"]) {

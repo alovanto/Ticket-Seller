@@ -14,6 +14,7 @@ import {
   soldQty,
   TT,
 } from "./helpers/db.ts";
+import { withoutRequestId } from "./helpers/http.ts";
 
 let app: FastifyInstance;
 
@@ -247,7 +248,7 @@ describe("Xem đơn (chống IDOR)", () => {
     assert.equal(mine.statusCode, 200);
     assert.equal(mine.json().order.id, id);
     assert.equal(someoneElse.statusCode, 404);
-    assert.deepEqual(someoneElse.json(), missing.json());
+    assert.deepEqual(withoutRequestId(someoneElse.json()), withoutRequestId(missing.json()));
   });
 });
 

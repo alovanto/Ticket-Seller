@@ -226,3 +226,5 @@ Quy tắc: mỗi dòng ghi phase, điều chỉnh gì, vì sao. Chỉ sửa ph�
 | 2 | Chặn request ghi từ trang lạ (CSRF), chặn Host lạ (DNS rebinding), chỉ nhận body JSON | Bổ sung §9 |
 | 2 | Xác thực tạm bằng header `X-User-Id` (tắt trên production) cho tới phase 5 | Phase 2–4 cần biết "ai" mà chưa có đăng nhập |
 | 2 | Chưa có trạng thái `pending` (§5, §6) | Chưa có thanh toán nên chưa cần. **Phase 3 quyết**: thêm `pending`, hay giữ `held → paid` một bước vì thanh toán giả lập chạy đồng bộ |
+| 2 | Mọi response có header `X-Request-Id` (UUID do server sinh, **không** nhận từ client); body lỗi thêm `request_id`: `{ error: { code, message, request_id } }` | Bổ sung §8, §9: khách báo lỗi kèm mã -> tra đúng dòng log. Không nhận id từ client để chống làm bẩn log. Phase 8: nhận id từ Nginx (nguồn tin cậy) |
+| 2 | Mọi route khai báo schema cho response (DTO ra), ghép từ các schema dùng chung ở `api/src/schemas/common.ts` | Bổ sung §9: chỉ các trường khai báo mới ra tới client, lỡ SELECT thừa cột cũng không lộ. Kiểu TypeScript vẫn viết tay; **xem lại từ phase 5** việc dùng TypeBox (viết schema một lần, tự suy ra kiểu) khi số endpoint tăng |
