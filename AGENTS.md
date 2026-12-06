@@ -33,8 +33,12 @@ theo bảng "Sửa file nào thì đọc mục nào" ở dưới. (OpenCode tự
 
 ## Người dùng
 - Người mới học. **Trả lời bằng tiếng Việt**, giải thích thuật ngữ khi dùng lần đầu.
-- **Làm từng bước nhỏ.** Xong một bước: tóm tắt đã đổi gì, vì sao, kèm 2–3 câu hỏi kiểm tra,
+- **Làm từng bước nhỏ.** Xong một bước: tóm tắt đã đổi gì, vì sao, kèm 2–3 câu hỏi **thiết kế hệ thống**,
   rồi **dừng lại chờ** người dùng. Không tự làm luôn các bước sau.
+- **Cách đặt câu hỏi cho người dùng** (bắt buộc, xem playbook §1.4): hỏi về **kiến trúc, luồng dữ liệu,
+  ranh giới module, thiết kế đối tượng, đánh đổi khi mở rộng**, gắn với cách các hệ thống lớn làm
+  (Shopee, Amazon, Stripe, Google, Facebook, Ticketmaster…). **Không** hỏi chi tiết vụn: dòng code số mấy,
+  tên constraint, cú pháp SQL. Người dùng muốn học tư duy của người **thiết kế hệ thống**.
 - Không chắc người dùng muốn gì (vd chọn giới hạn, chọn mã lỗi) thì **hỏi**, đừng đoán.
 
 ## TUYỆT ĐỐI KHÔNG
@@ -63,9 +67,16 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 3. `orders.status = 'paid'` khi và chỉ khi `paid_at IS NOT NULL` (CHECK ở DB).
 4. `UNIQUE (user_id, idempotency_key)`: một mã chỉ tạo **một** đơn; gửi lại cùng mã + cùng nội dung → 200 đơn cũ.
 5. Mỗi user tối đa `MAX_ACTIVE_HOLDS_PER_USER` đơn `held` chưa hết hạn (đếm **sau khi** lấy khóa user).
-6. **Thứ tự khóa:** advisory lock theo user **trước**, rồi các dòng `ticket_types` theo id **tăng dần**.
+6. **Thứ tự khóa:** advisory lock theo user **trước**, rồi dòng `orders`, rồi các dòng `ticket_types` theo id **tăng dần**.
+   (Giữ chỗ: user → ticket_types. Thanh toán: orders → payments. Worker phase 4: orders → ticket_types.)
 7. Giá và tổng tiền **luôn** lấy hoặc tính từ DB; `unit_price` chụp lại lúc mua.
 8. User DB `app` chỉ có `SELECT/INSERT/UPDATE`. Không `DELETE`, `TRUNCATE`, DDL.
+9. Đơn `paid` ⇔ có **đúng một** payment `succeeded`, số tiền = `orders.total`. Mỗi đơn tối đa một payment
+   `processing`/`succeeded` (`uq_payments_order_active` ở DB).
+10. Đơn `paid`: số vé mỗi loại = `qty`; đơn chưa `paid`: **không có vé**. Vé chỉ xuất trong transaction chuyển sang `paid`.
+11. **Không bao giờ trừ tiền 2 lần**: số khoản cổng đã trừ ≤ số payment `succeeded` + `processing`.
+    Lỗi "không biết kết quả" (timeout) **không bao giờ** được coi là thất bại.
+    Test kiểm tra (9)(10)(11) sau mỗi test thanh toán.
 
 ## Sửa file nào thì đọc mục nào (bắt buộc)
 | Sửa | Bắt buộc đọc trong playbook |
@@ -74,6 +85,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/routes/*` (endpoint mới hoặc sửa) | §5.5, §6.7, §7.3 |
 | `db/migrations/` (file mới) | §5.6, §7.1, §6.11 |
 | `api/src/security.ts` | §6.8 |
+| `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
@@ -147,5 +159,9 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/db.ts` | Pool kết nối, `withTransaction` |
 | `api/scripts/check.ts` | `npm run check`: mọi bước kiểm tra trong một lệnh |
 | `api/scripts/lib/secrets.ts` | `npm run check:secrets`: quét mật khẩu thật trong thay đổi |
+| `api/src/services/payments.ts` | Thanh toán 3 bước: payment `processing` → gọi cổng → `paid` + xuất vé |
+| `api/src/payments/` | Hợp đồng `PaymentGateway` + các adapter (hiện: cổng giả) |
+| `api/src/services/tickets.ts` | Sinh mã vé, đọc vé của user |
+| `api/src/schemas/` | Schema vào/ra dùng chung (DTO) |
 | `db/migrations/` | Cấu trúc DB (chỉ thêm file mới) |
 | `api/test/` | Test, chạy trên DB `ticket_seller_test` |

@@ -37,6 +37,13 @@
 > | **Code chính** | `X-Request-Id` (UUID) trên mọi response, `request_id` trong body lỗi; schema response cho mọi route (`api/src/schemas/common.ts`); 13 test hợp đồng (`test/contract.test.ts`, 93 test) |
 > | **Code chính** | Chặn mua vé sự kiện đã diễn ra (`409 EVENT_ALREADY_STARTED`), ẩn sự kiện đã qua khỏi danh sách, seed dùng ngày tương đối (`now() + interval`), 9 test (102 test) |
 >
+> **Nhật ký ngày 2026-12-07**: Phase 3 thanh toán + xuất vé
+>
+> | Loại | Nội dung |
+> | --- | --- |
+> | **Code chính** | Migration 004 (`payments`, `tickets`); `PaymentGateway` + cổng giả; `POST /api/orders/:id/pay` (luồng 3 bước, 201/200/202/402/409/422); `GET /api/tickets`; 61 test mới (163 test) |
+> | Chuyển giao AI (tạm) | §1.4 cách đặt câu hỏi kiểu kiến trúc hệ thống; §6.13 thanh toán; bất biến 9–11 trong `AGENTS.md` |
+>
 > Hash của các commit: **xem `git log`**. Tài liệu không ghi "đã/chưa commit" nữa vì chữ đó dễ cũ.
 > Xóa các file tạm **không** ảnh hưởng gì tới code.
 
@@ -86,8 +93,8 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 - Người Việt, **mới học lập trình**, hướng tới DevSecOps. Trả lời **bằng tiếng Việt**,
   giải thích thuật ngữ khi dùng lần đầu.
 - Phong cách học đã thống nhất:
-  - **Làm từng phần nhỏ một.** Mỗi bước: code → giải thích → đưa 2–3 câu hỏi kiểm tra → **chờ**
-    người dùng trả lời hoặc đồng ý rồi mới làm tiếp.
+  - **Làm từng phần nhỏ một.** Mỗi bước: code → giải thích → đưa 2–3 câu hỏi **thiết kế hệ thống**
+    (theo §1.4) → **chờ** người dùng trả lời hoặc đồng ý rồi mới làm tiếp.
   - Người dùng hay hỏi "ngoài đời các hệ thống lớn làm thế nào". Hãy nối kiến thức với thực tế
     (ngân hàng, Ticketmaster, Shopee…) nhưng **giữ đúng trọng tâm**.
   - Khi họ nói "chưa nắm rõ", giải thích lại **bằng ví dụ cụ thể có dòng thời gian**
@@ -104,7 +111,41 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | `npm run check` + `check:secrets`, 80 test | ✅ xong (hash: xem `git log`) |
 | Request ID + schema cho response, 93 test | ✅ xong |
 | Chặn mua vé sự kiện đã diễn ra (`409 EVENT_ALREADY_STARTED`), seed ngày tương đối, 102 test | ✅ xong |
-| Phase 3 trở đi | Chưa làm (xem §10) |
+| Phase 3: thanh toán giả lập (luồng 3 bước, `payments`), xuất vé, `GET /api/tickets`, 163 test | ✅ xong |
+| Phase 4 trở đi | Chưa làm (xem §10) |
+
+### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
+Người dùng (quyết định ngày 2026-12-07): câu hỏi vụn về chi tiết code/DB **chậm và không còn phù hợp**.
+Họ muốn luyện tư duy của **kiến trúc sư hệ thống**. Cách **viết code** thì giữ nguyên như các mục khác.
+
+**Mỗi câu hỏi có 3 phần:**
+1. **Bối cảnh hệ thống thật**: một tình huống ở quy mô lớn (Shopee/Taobao flash sale, Ticketmaster mở bán,
+   Stripe/VNPay thanh toán, Facebook news feed, Google Spanner, Amazon giỏ hàng, Uber đặt xe, Netflix…).
+2. **Câu hỏi thiết kế / đánh đổi**: không có một đáp án đúng duy nhất, phải cân nhắc.
+3. **Nối về dự án**: thiết kế hiện tại của mình chịu được tới đâu, phải đổi gì khi lớn lên.
+
+**Chủ đề nên hỏi** (chọn cái liên quan tới bước vừa làm):
+| Chủ đề | Ví dụ hướng hỏi |
+| --- | --- |
+| Luồng dữ liệu | Dữ liệu đi qua những thành phần nào, đâu là nguồn sự thật, chỗ nào đồng bộ / bất đồng bộ |
+| Ranh giới module, thiết kế đối tượng | Module nào biết gì, giao diện (interface) nào cho phép thay thế (đổi cổng thanh toán, đổi DB, đổi domain không phải bán vé) |
+| Nhất quán vs sẵn sàng | Khi nào chấp nhận dữ liệu "tạm sai" để nhanh hơn (CAP, eventual consistency) |
+| Mở rộng (scale) | 1.000 → 1.000.000 người cùng lúc: cổ chai ở đâu, tách gì ra (cache, hàng đợi, sharding, read replica) |
+| Xử lý sự cố | Thành phần X chết giữa chừng thì sao, thử lại thế nào cho an toàn (idempotency, saga, outbox, đối soát) |
+| Bảo mật ở mức kiến trúc | Tin ai, ranh giới tin cậy ở đâu, giảm thiệt hại khi một phần bị chiếm |
+| Vận hành | Đo gì, cảnh báo gì, triển khai không gián đoạn thế nào |
+
+**Không hỏi:** dòng code số mấy, tên constraint, cú pháp SQL/TypeScript, "hàm này trả về gì".
+Những thứ đó người dùng tra được trong 10 giây, không luyện được tư duy.
+
+**Ví dụ một câu hỏi tốt:**
+> Ngày 11/11, Shopee/Taobao có hàng chục nghìn người bấm mua cùng một món trong một giây. Nếu mọi
+> request đều làm như dự án mình (khóa dòng `ticket_types` trong Postgres), cổ chai nằm ở đâu?
+> Các hệ thống đó thường đẩy việc trừ kho lên bộ nhớ (Redis) và tạo đơn bất đồng bộ qua hàng đợi:
+> đổi lại được gì và mất gì? Dự án mình sẽ cắt ở đâu nếu phải làm vậy (gợi ý: phase 6)?
+
+Câu hỏi về sự thật của các công ty lớn: chỉ nêu những gì **đã được công bố rộng rãi** (bài kỹ thuật,
+paper), nói ở mức "thường làm", không bịa con số.
 
 ---
 
@@ -173,7 +214,7 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
              rồi xem git diff để chắc chỉ còn thay đổi mong muốn, chạy lại test xanh.
 7. TÀI LIỆU  Cập nhật README.md / .env.example nếu có API, lệnh hoặc biến môi trường mới.
 8. BÁO CÁO   Tiếng Việt: đã đổi file nào, luồng chạy ra sao (sơ đồ ASCII), test nào
-             chứng minh điều gì, kết quả phá thử. Kèm 2–3 câu hỏi kiểm tra.
+             chứng minh điều gì, kết quả phá thử. Kèm 2–3 câu hỏi thiết kế (§1.4).
              CHỜ người dùng. Không tự commit.
 ```
 
@@ -203,6 +244,9 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
  │      ▼        → chọn mã HTTP (201/200/404...)                      │
  │ services/*.ts luật nghiệp vụ + transaction, KHÔNG biết gì về HTTP  │
  │      ▼        ném AppError(status, CODE, message)                  │
+ │      ├──────► payments/gateway.ts: interface PaymentGateway        │
+ │      │          └ fake-gateway.ts: adapter giả lập (phase 10: thật) │
+ │      │          gọi NGOÀI transaction (gọi mạng mất vài giây)       │
  │ db.ts         pool (10 kết nối), withTransaction, chuyển kiểu số   │
  │ app.ts        setErrorHandler: mọi lỗi → { error: { code, message } } │
  └────────────────────────────────┬──────────────────────────────────┘
@@ -229,7 +273,13 @@ api/src/
   security.ts              registerRequestGuards
   routes/events.ts         GET /api/events, /api/events/:id
   routes/orders.ts         POST /api/orders, GET /api/orders/:id
+  routes/payments.ts       POST /api/orders/:id/pay, GET /api/tickets
   services/orders.ts       nghiệp vụ giữ chỗ
+  services/payments.ts     thanh toán 3 bước
+  services/tickets.ts      sinh mã vé, đọc vé
+  payments/                PaymentGateway (hợp đồng) + adapter; index.ts chọn adapter theo config
+  schemas/                 schema vào/ra dùng chung (common, orders, payments)
+  idempotency.ts           đọc header Idempotency-Key (dùng chung mọi thao tác ghi)
 api/scripts/               db:migrate / db:seed / db:reset (dùng user admin)
 api/test/                  node:test, DB riêng ticket_seller_test
 ```
@@ -300,12 +350,14 @@ throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, khôn
 | Mã | Khi nào | Ví dụ code |
 | --- | --- | --- |
 | 200 | Đọc thành công; **gửi lại cùng Idempotency-Key** | header `idempotent-replayed: true` |
-| 201 | Tạo mới | đơn mới |
+| 201 | Tạo mới | đơn mới, thanh toán thành công |
+| 202 | Đã nhận nhưng **chưa biết kết quả** | thanh toán gặp timeout: hỏi lại bằng cùng `Idempotency-Key` |
 | 400 | Đầu vào sai | `VALIDATION_ERROR`, `TOO_MANY_TICKETS`, `MIXED_EVENTS`, `INVALID_HOST` |
 | 401 | Chưa xác định được là ai | `UNAUTHENTICATED` |
 | 403 | Biết là ai/từ đâu nhưng không được phép | `ORIGIN_NOT_ALLOWED`, `CROSS_SITE_REQUEST_BLOCKED` |
+| 402 | Thanh toán bị từ chối | `CARD_DECLINED`, `INSUFFICIENT_FUNDS`, `PAYMENT_METHOD_INVALID` |
 | 404 | Không có, **hoặc có nhưng không được biết** | `ORDER_NOT_FOUND` (đơn người khác), `TICKET_TYPE_NOT_FOUND` (sự kiện nháp) |
-| 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED` |
+| 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`, `ORDER_ALREADY_PAID`, `ORDER_EXPIRED`, `PAYMENT_IN_PROGRESS` |
 | 415 | Body không phải JSON | `UNSUPPORTED_MEDIA_TYPE` |
 | 422 | Hiểu yêu cầu nhưng mâu thuẫn | `IDEMPOTENCY_KEY_REUSED` |
 | 500 | Lỗi bất ngờ | `INTERNAL_ERROR` |
@@ -568,6 +620,43 @@ dọn đơn `expired` và `cancelled` sau một thời gian bằng **job riêng 
 dùng index một phần (`idx_orders_held_expires … WHERE status='held'`, đã có); archive; chia bảng theo tháng;
 bảng tổng hợp cho báo cáo. **Đừng tối ưu sớm:** 10 triệu đơn mới vào khoảng 10 GB.
 
+### 6.13 Thanh toán: trừ tiền đúng MỘT lần (phase 3)
+**Bối cảnh:** gọi cổng thanh toán là gọi ra **hệ thống bên ngoài**. Mạng có thể đứt **sau khi** ngân hàng
+đã trừ tiền. DB của mình không thấy được chuyện đó.
+
+**Ba loại kết quả, ba cách xử lý (đừng gộp làm hai):**
+| Kết quả từ cổng | Nghĩa là | Xử lý |
+| --- | --- | --- |
+| `succeeded` | Đã trừ tiền | payment `succeeded` + đơn `paid` + xuất vé, **một** transaction |
+| `failed` | Chắc chắn **không** trừ tiền | payment `failed`, đơn vẫn `held`, khách thử lại bằng mã **mới** → 402 |
+| `GatewayUnavailableError` | **Không biết** | giữ `processing` → 202. **Tuyệt đối không** báo thất bại (khách bấm lại = trừ 2 lần) |
+
+**Luồng 3 bước** (`services/payments.ts`):
+```
+1) TX ngắn: khóa đơn (FOR UPDATE) → KIỂM TRA LẠI MÃ → held và chưa hết hạn? → INSERT payment processing
+2) NGOÀI TX: gateway.charge(idempotencyKey = "u<user>:<mã client>")   ← giữ nguyên khi thử lại
+3) TX: UPDATE orders → paid (WHERE status = held)       → 0 dòng: DỪNG, chưa ghi gì
+       UPDATE payments → succeeded (WHERE status = processing) → xuất vé
+```
+**Hai tầng chống trừ 2 lần:**
+- Theo **khóa**: cổng nhớ `idempotencyKey`, gọi lại trả kết quả cũ (giống Stripe).
+- Theo **đơn**: `uq_payments_order_active` ở DB. Hai request **khác** mã cùng trả một đơn: request sau
+  bị chặn ở bước 1, **trước khi** gọi cổng → 409 `PAYMENT_IN_PROGRESS` / `ORDER_ALREADY_PAID`.
+
+**Bẫy đã gặp khi viết (đã có test):**
+- Quên **kiểm tra lại mã sau khi lấy khóa đơn** (bài học y hệt luồng giữ chỗ §6.4): request cùng mã chờ khóa,
+  vào được thì đơn đã `paid` → trả nhầm 409 thay vì 200. Chỉ lộ khi chạy song song; bắt bằng test 20
+  request cùng mã, **chạy ép nhiều lần** (bỏ dòng kiểm tra: đỏ 6/15 lần; có dòng đó: 0/30).
+- `withTransaction` **COMMIT khi hàm trả về bình thường**, kể cả `return null`. Muốn "bỏ cuộc" giữa chừng
+  thì return **trước** mọi lệnh ghi, hoặc **ném lỗi** để ROLLBACK.
+- Mã 201 thuộc về request **tạo** payment, không phải request nào ghi kết quả vào DB trước.
+
+**Đơn hết hạn trong lúc đang thanh toán:** bắt đầu trước hạn thì vẫn hoàn tất (tiền đã trừ → phải giao vé).
+Hệ quả cho phase 4: worker **không được** nhả vé của đơn đang có payment `processing`.
+
+**Ports & Adapters:** service chỉ biết `PaymentGateway`. Thêm cổng thật = thêm adapter + một nhánh trong
+`payments/index.ts`. Adapter phải phân biệt "thất bại" với "không biết", và gửi `idempotencyKey` sang cổng.
+
 ---
 
 ## 7. Bộ câu hỏi tự kiểm tra (checklist)
@@ -609,7 +698,7 @@ bảng tổng hợp cho báo cáo. **Đừng tối ưu sớm:** 10 triệu đơn
 - [ ] Đã phá thử dòng code then chốt và thấy test đỏ; đã khôi phục bằng sửa ngược, `git diff` sạch phần phá
 - [ ] README / `.env.example` đã cập nhật
 - [ ] `git status`: không có file lạ, không có `.env`
-- [ ] Giải thích cho người dùng kèm câu hỏi kiểm tra; **chưa commit nếu chưa được yêu cầu**
+- [ ] Giải thích cho người dùng kèm câu hỏi thiết kế theo §1.4; **chưa commit nếu chưa được yêu cầu**
 
 ---
 
@@ -659,6 +748,8 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 | 10 | PowerShell 5.1 đọc sai file `.ps1` tiếng Việt không có BOM | Script PowerShell có tiếng Việt thì lưu UTF-8 **có** BOM |
 | 11 | 74 test đỏ hàng loạt vì Docker Desktop chưa bật sau khi khởi động lại máy | Lỗi kết nối ≠ lỗi code. `npm run check` kiểm tra Postgres trước và bỏ qua test khi DB tắt |
 | 12 | Tài liệu tự mâu thuẫn: cấm đọc `.env` nhưng bắt quét mật khẩu thật; ghi "chưa commit" khi đã commit | Luật nào cần dữ liệu bí mật thì làm thành **script**. Không ghi trạng thái commit vào tài liệu, xem `git log` |
+| 13 | Luồng thanh toán quên "kiểm tra lại mã sau khi lấy khóa" dù luồng giữ chỗ đã làm | Bài học về race lặp lại ở mọi luồng ghi có khóa. Test song song phải chạy **ép nhiều lần**; một lần xanh chưa đủ |
+| 14 | Suýt commit nửa vời vì `return null` trong `withTransaction` vẫn COMMIT | Mọi lệnh ghi đặt **sau** các điểm "bỏ cuộc", hoặc ném lỗi để ROLLBACK |
 
 ---
 
@@ -673,18 +764,9 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 - Seed dùng `now() + interval '30 days'`… nên không "hết hạn". Test đổi giờ bằng `UPDATE events SET starts_at`.
 - Gửi lại cùng Idempotency-Key **sau** giờ bắt đầu vẫn trả 200 đơn cũ (đường nhanh chạy trước transaction).
 
-### Phase 3: thanh toán giả lập, xuất vé
-- **Quyết trước khi code (hỏi người dùng):** có thêm trạng thái `pending` như `Design.md` không.
-  Thanh toán giả lập chạy đồng bộ thì `held → paid` một bước là đủ; cổng thật (bất đồng bộ, webhook)
-  mới cần `pending`. Quyết xong thì ghi vào `Design.md` §12.
-- `POST /api/orders/:id/pay`. **Chuyển trạng thái bằng câu ghi có điều kiện:**
-  `UPDATE orders SET status='paid', paid_at=now() WHERE id=$1 AND user_id=$2 AND status='held' AND expires_at > now() RETURNING …`
-  0 dòng thì tìm lý do: không phải của mình hoặc không có (404), đã trả (replay 200), hết hạn (409).
-- Thanh toán cũng cần **Idempotency-Key** (không trừ tiền hai lần). Truyền mã xuống cổng thanh toán.
-- Bảng `tickets`: một dòng mỗi tấm vé, sinh **trong cùng transaction** với việc chuyển sang `paid`.
-  Mã vé dùng `crypto.randomBytes` (≥ 128 bit) hoặc UUID v4, **không** dùng id tự tăng (đoán được).
-  `UNIQUE(code)`. Chỉ chủ đơn xem được (`GET /api/tickets`).
-- Race cần test: thanh toán đúng lúc hết hạn; thanh toán hai lần song song.
+### Đã xong: Phase 3 thanh toán giả lập, xuất vé
+Xem §6.13. Quyết định: không có `pending` ở `orders`; bảng `payments` giữ trạng thái `processing`;
+202 khi chưa biết kết quả; 402 khi bị từ chối; token kiểu Stripe; mã vé 128 bit base64url.
 
 ### Phase 4: worker nhả vé hết hạn
 - Chọn đơn: `SELECT id FROM orders WHERE status='held' AND expires_at <= now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`
@@ -695,6 +777,13 @@ kết quả mong đợi** (xem §9 lỗi số 1).
   nên **chỉ một bên thắng**. Phải có test cho trường hợp này.
 - Sửa bất biến trong test: `sold_qty` = tổng `qty` của các đơn `held` và `paid`.
 - Lỗi deadlock (`40P01`) hoặc serialization (`40001`) lúc này có thể đáng để **thử lại tự động** vài lần.
+- **Không nhả vé của đơn đang có payment `processing`** (luồng thanh toán phase 3: bắt đầu trả trước hạn
+  thì vẫn hoàn tất). Điều kiện chọn đơn của worker phải loại các đơn này.
+- **Đối soát (reconciliation):** payment kẹt `processing` quá N phút → hỏi lại cổng bằng đúng
+  `idempotencyKey` (thêm `retrieve()` vào `PaymentGateway`) → ghi `succeeded`/`failed`.
+  Cổng nói "chưa từng nhận" → `failed`, để đơn được nhả hoặc thử lại.
+- **Hoàn tiền:** cổng đã trừ tiền nhưng đơn không còn `held` (service ném lỗi "CẦN HOÀN TIỀN").
+  Cần `refund()` trong `PaymentGateway` và trạng thái `refunded` (migration mới).
 
 ### Phase 5: đăng nhập
 - Bảng `users` (email UNIQUE, chuyển chữ thường), băm mật khẩu bằng **argon2id** hoặc bcrypt.

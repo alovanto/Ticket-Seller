@@ -1,10 +1,10 @@
 -- Dữ liệu thử. Chạy lại bao nhiêu lần cũng được: xóa sạch rồi đổ lại.
 BEGIN;
 
--- Xóa cả đơn hàng: CASCADE chỉ kéo theo bảng THAM CHIẾU TỚI các bảng được liệt kê
--- (order_items -> ticket_types), không kéo theo orders. Thiếu orders ở đây thì
--- sẽ còn lại các đơn "held" không có dòng vé nào.
-TRUNCATE order_items, orders, ticket_types, events RESTART IDENTITY CASCADE;
+-- Liệt kê RÕ mọi bảng nghiệp vụ, không trông vào CASCADE: CASCADE chỉ kéo theo bảng
+-- THAM CHIẾU TỚI các bảng được liệt kê, dễ sót (vd thiếu orders thì còn lại các đơn
+-- "held" không có dòng vé nào). Thêm bảng mới -> thêm vào danh sách này.
+TRUNCATE tickets, payments, order_items, orders, ticket_types, events RESTART IDENTITY CASCADE;
 
 -- 2 sự kiện đang mở bán + 1 sự kiện nháp (để kiểm tra API không lộ sự kiện nháp)
 -- Ngày TƯƠNG ĐỐI so với lúc chạy seed: dữ liệu mẫu không bao giờ "hết hạn"

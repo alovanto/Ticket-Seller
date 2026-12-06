@@ -64,6 +64,31 @@ export async function findInconsistentTicketTypes(): Promise<{ id: number; sold_
   return rows;
 }
 
+// Bất biến của thanh toán (phase 3). Trả về danh sách vi phạm, rỗng = đúng.
+//  (9)  đơn paid <=> có ĐÚNG MỘT payment succeeded, và số tiền = orders.total
+//  (10) đơn paid: số vé mỗi loại = qty; đơn chưa paid: không có vé nào
+export async function findPaymentInconsistencies(): Promise<string[]> {
+  const { rows } = await adminPool.query<{ problem: string }>(
+    `SELECT format('đơn %s (%s) có %s payment succeeded', o.id, o.status, count(p.id)) AS problem
+       FROM orders o
+       LEFT JOIN payments p ON p.order_id = o.id AND p.status = 'succeeded'
+      GROUP BY o.id
+     HAVING (o.status = 'paid') <> (count(p.id) = 1) OR count(p.id) > 1
+     UNION ALL
+     SELECT format('payment %s: số tiền %s khác tổng đơn %s', p.id, p.amount, o.total)
+       FROM payments p JOIN orders o ON o.id = p.order_id
+      WHERE p.amount <> o.total
+     UNION ALL
+     SELECT format('đơn %s (%s), loại vé %s: %s vé, qty %s', o.id, o.status, oi.ticket_type_id, count(t.id), oi.qty)
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       LEFT JOIN tickets t ON t.order_id = o.id AND t.ticket_type_id = oi.ticket_type_id
+      GROUP BY o.id, oi.ticket_type_id, oi.qty
+     HAVING count(t.id) <> CASE WHEN o.status = 'paid' THEN oi.qty ELSE 0 END`,
+  );
+  return rows.map((r) => r.problem);
+}
+
 export async function soldQty(ticketTypeId: number): Promise<number> {
   const { rows } = await adminPool.query<{ sold_qty: number }>(
     "SELECT sold_qty FROM ticket_types WHERE id = $1",

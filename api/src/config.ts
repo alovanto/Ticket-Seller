@@ -21,6 +21,27 @@ function optionalInt(name: string, fallback: number): number {
   return n;
 }
 
+// Số nguyên >= 0 (cho phép 0, vd độ trễ giả lập)
+function optionalNonNegativeInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new Error(`Biến môi trường ${name} phải là số nguyên >= 0, đang là "${raw}".`);
+  }
+  return n;
+}
+
+// Chỉ nhận một trong các giá trị cho phép (gõ sai -> dừng ngay, không chạy với cấu hình lạ)
+function oneOf<T extends string>(name: string, allowed: readonly T[], fallback: T): T {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  if (!(allowed as readonly string[]).includes(raw)) {
+    throw new Error(`Biến môi trường ${name} phải là một trong: ${allowed.join(", ")}; đang là "${raw}".`);
+  }
+  return raw as T;
+}
+
 // Mật khẩu: bắt buộc, đủ dài, và KHÔNG phải giá trị mẫu copy từ .env.example
 const MIN_SECRET_LENGTH = 16;
 const PLACEHOLDER_MARK = "doi_mat_khau"; // .env.example dùng chữ này cho mọi mật khẩu mẫu
@@ -75,6 +96,15 @@ export const config = {
   orders: {
     // Mỗi người tối đa bao nhiêu đơn ĐANG GIỮ CHỖ cùng lúc (chống bot giữ vé không trả tiền)
     maxActiveHoldsPerUser: optionalInt("MAX_ACTIVE_HOLDS_PER_USER", 2),
+  },
+  payments: {
+    // Cổng thanh toán đang dùng. Hiện chỉ có "fake" (giả lập); phase 10 thêm cổng thật
+    // bằng một adapter mới (api/src/payments/), service và route không đổi.
+    provider: oneOf("PAYMENT_PROVIDER", ["fake"] as const, "fake"),
+    // Đơn vị tiền của toàn hệ thống (ISO 4217). Giá trong DB hiện tính bằng đồng.
+    currency: "VND",
+    // Cổng giả: thời gian "ngân hàng xử lý" (ms), để chạy thử thấy giống thật
+    fakeLatencyMs: optionalNonNegativeInt("FAKE_PAYMENT_LATENCY_MS", 300),
   },
   // API kết nối bằng user "app" quyền tối thiểu — KHÔNG cần mật khẩu admin
   db: {

@@ -6,10 +6,13 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { config } from "./config.ts";
 import { pool } from "./db.ts";
 import { AppError } from "./errors.ts";
+import { createPaymentGateway } from "./payments/index.ts";
+import type { PaymentGateway } from "./payments/gateway.ts";
 import { errorResponses } from "./schemas/common.ts";
 import { registerRequestGuards } from "./security.ts";
 import { eventRoutes } from "./routes/events.ts";
 import { orderRoutes } from "./routes/orders.ts";
+import { paymentRoutes } from "./routes/payments.ts";
 
 // Body lỗi chung cho mọi API. MỌI lỗi đều đi qua hàm này (error handler + not found),
 // nên không route nào quên được request_id.
@@ -17,7 +20,14 @@ function errorBody(request: FastifyRequest, code: string, message: string) {
   return { error: { code, message, request_id: request.id } };
 }
 
-export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
+export async function buildApp(
+  options: {
+    logger?: boolean;
+    // Cổng thanh toán. Không truyền -> tạo theo cấu hình (.env). Test truyền cổng giả để
+    // kiểm soát kết quả và đếm số lần bị trừ tiền (dependency injection).
+    paymentGateway?: PaymentGateway;
+  } = {},
+): Promise<FastifyInstance> {
   // logger: true -> in log mỗi request (method, url, status, thời gian)
   const app = Fastify({
     logger: options.logger ?? true,
@@ -130,6 +140,9 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
   // Đăng ký route SAU khi đã cài bộ xử lý lỗi (xem giải thích ở trên)
   await app.register(eventRoutes);
   await app.register(orderRoutes);
+  await app.register(paymentRoutes, {
+    gateway: options.paymentGateway ?? createPaymentGateway(config.payments),
+  });
 
   return app;
 }

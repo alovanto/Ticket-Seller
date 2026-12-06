@@ -1,14 +1,10 @@
 // Tầng HTTP cho đơn hàng: kiểm tra đầu vào, lấy danh tính, gọi service, chọn mã trạng thái.
 import type { FastifyPluginAsync } from "fastify";
 import { getUserId } from "../auth.ts";
+import { requireIdempotencyKey } from "../idempotency.ts";
 import { AppError } from "../errors.ts";
-import {
-  dateTimeSchema,
-  errorResponses,
-  idParamsSchema,
-  idSchema,
-  moneySchema,
-} from "../schemas/common.ts";
+import { errorResponses, idParamsSchema, idSchema } from "../schemas/common.ts";
+import { orderResponseSchema } from "../schemas/orders.ts";
 import {
   createHeldOrder,
   getOrderForUser,
@@ -16,43 +12,6 @@ import {
   type OrderItemInput,
 } from "../services/orders.ts";
 
-// Idempotency-Key: 8–100 ký tự chữ/số/-/_ (một UUID là hợp lệ)
-const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,100}$/;
-
-// ---------------------------------------------------------------------------
-// DTO RA của một đơn hàng. Trường nội bộ (request_hash, user_id, idempotency_key)
-// KHÔNG có ở đây -> dù service lỡ trả về thì Fastify cũng không gửi ra client.
-// ---------------------------------------------------------------------------
-const orderSchema = {
-  type: "object",
-  required: ["id", "status", "total", "expires_at", "created_at", "items"],
-  properties: {
-    id: idSchema,
-    status: { type: "string" },
-    total: moneySchema,
-    expires_at: dateTimeSchema,
-    created_at: dateTimeSchema,
-    items: {
-      type: "array",
-      items: {
-        type: "object",
-        required: ["ticket_type_id", "name", "qty", "unit_price"],
-        properties: {
-          ticket_type_id: idSchema,
-          name: { type: "string" },
-          qty: { type: "integer" },
-          unit_price: moneySchema,
-        },
-      },
-    },
-  },
-} as const;
-
-const orderResponseSchema = {
-  type: "object",
-  required: ["order"],
-  properties: { order: orderSchema },
-} as const;
 
 export const orderRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
@@ -94,14 +53,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const userId = getUserId(request);
 
-      const key = request.headers["idempotency-key"];
-      if (typeof key !== "string" || !IDEMPOTENCY_KEY_PATTERN.test(key)) {
-        throw new AppError(
-          400,
-          "INVALID_IDEMPOTENCY_KEY",
-          "Cần header Idempotency-Key gồm 8–100 ký tự chữ, số, '-' hoặc '_' (ví dụ một UUID)",
-        );
-      }
+      const key = requireIdempotencyKey(request);
 
       const { order, replayed } = await createHeldOrder({
         userId,

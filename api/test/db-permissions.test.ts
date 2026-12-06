@@ -31,6 +31,9 @@ describe("user app (quyền tối thiểu)", () => {
 
   const forbidden: [string, string][] = [
     ["DELETE dòng", "DELETE FROM orders"],
+    ["DELETE lịch sử thanh toán", "DELETE FROM payments"],
+    ["DELETE vé", "DELETE FROM tickets"],
+    ["TRUNCATE bảng thanh toán", "TRUNCATE payments"],
     ["TRUNCATE bảng", "TRUNCATE events"],
     ["DROP TABLE", "DROP TABLE order_items"],
     ["ALTER TABLE", "ALTER TABLE events ADD COLUMN hack TEXT"],

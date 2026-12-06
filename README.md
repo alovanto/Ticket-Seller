@@ -58,6 +58,29 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại (sự kiện đã qua vẫn xem được) |
 | `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé (`SOLD_OUT`), sự kiện đã bắt đầu (`EVENT_ALREADY_STARTED`) hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
 | `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
+| `POST /api/orders/:id/pay` | Thanh toán (giả lập). Header `X-User-Id` + `Idempotency-Key`. Body `{"payment_method":"pm_card_visa"}`. Xem bảng dưới |
+| `GET /api/tickets` | Vé của chính mình (chỉ đơn đã thanh toán mới có vé) |
+
+## Thanh toán (giả lập, hành xử như cổng thật)
+
+`payment_method` là **token** do cổng thanh toán cấp (giống Stripe), server không bao giờ nhận số thẻ.
+Cổng giả (`PAYMENT_PROVIDER=fake`) có các token thử:
+
+| Token | Kết quả |
+| --- | --- |
+| `pm_card_visa` | Thành công → **201**, đơn `paid`, có vé |
+| `pm_card_declined` | **402** `CARD_DECLINED`, đơn vẫn giữ chỗ, thử lại bằng `Idempotency-Key` **mới** |
+| `pm_card_insufficient_funds` | **402** `INSUFFICIENT_FUNDS` |
+| `pm_network_error` | Mất kết nối trước khi tới ngân hàng → **202** (chưa rõ kết quả, chưa trừ tiền) |
+| `pm_timeout_after_charge` | Ngân hàng đã trừ tiền nhưng mất câu trả lời → **202**; gửi lại **cùng** `Idempotency-Key` → **200**, đơn `paid`, không trừ lần 2 |
+
+| Mã | Ý nghĩa |
+| --- | --- |
+| 201 / 200 | Đã thanh toán (200 = gửi lại cùng mã, trả đúng kết quả cũ) |
+| 202 | Chưa biết kết quả: **hỏi lại bằng cùng `Idempotency-Key`** |
+| 402 | Bị từ chối. Đơn vẫn giữ chỗ tới hết hạn |
+| 409 | `ORDER_ALREADY_PAID`, `ORDER_EXPIRED`, `PAYMENT_IN_PROGRESS` |
+| 422 | Dùng lại `Idempotency-Key` cho yêu cầu khác |
 
 ## Định dạng chung của response
 
