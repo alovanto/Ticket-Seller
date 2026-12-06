@@ -42,6 +42,19 @@ function getOrder(user: number, id: number) {
   return app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { "x-user-id": String(user) } });
 }
 
+// Dời giờ bắt đầu của sự kiện: số giờ ÂM = đã bắt đầu từ bấy nhiêu giờ trước
+async function setEventStart(eventId: number, hoursFromNow: number) {
+  await adminPool.query("UPDATE events SET starts_at = now() + make_interval(hours => $2) WHERE id = $1", [
+    eventId,
+    hoursFromNow,
+  ]);
+}
+
+async function orderCount(): Promise<number> {
+  const { rows } = await adminPool.query<{ n: number }>("SELECT count(*)::int AS n FROM orders");
+  return rows[0]?.n ?? 0;
+}
+
 async function setTotalQty(ticketTypeId: number, total: number) {
   await adminPool.query("UPDATE ticket_types SET total_qty = $2 WHERE id = $1", [ticketTypeId, total]);
 }
@@ -297,5 +310,73 @@ describe("Tranh mua cùng lúc", () => {
     assert.deepEqual([...new Set(results.map((r) => r.statusCode))], [201]);
     assert.equal(await soldQty(TT.rockSilver), 100);
     assert.equal(await soldQty(TT.rockStandard), 100);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("Sự kiện đã diễn ra (sự kiện 1 = Rock Night, 3 = nháp)", () => {
+  it("mua vé -> 409 EVENT_ALREADY_STARTED, KHÔNG trừ vé, KHÔNG tạo đơn", async () => {
+    await setEventStart(1, -1);
+    const res = await postOrder({ items: [{ ticket_type_id: TT.rockGold, qty: 2 }] });
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.json().error.code, "EVENT_ALREADY_STARTED");
+    assert.equal(await soldQty(TT.rockGold), 0);
+    assert.equal(await orderCount(), 0);
+  });
+
+  it("đã diễn ra VÀ hết vé -> báo đã diễn ra (lý do gốc), không phải SOLD_OUT", async () => {
+    await setTotalQty(TT.rockGold, 0);
+    await setEventStart(1, -1);
+    const res = await postOrder({ items: [{ ticket_type_id: TT.rockGold, qty: 1 }] });
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.json().error.code, "EVENT_ALREADY_STARTED");
+  });
+
+  it("sự kiện NHÁP đã qua -> vẫn 404 như không tồn tại (không lộ nháp)", async () => {
+    await setEventStart(3, -1);
+    const res = await postOrder({ items: [{ ticket_type_id: TT.draftPremium, qty: 1 }] });
+    assert.equal(res.statusCode, 404);
+    assert.equal(res.json().error.code, "TICKET_TYPE_NOT_FOUND");
+  });
+
+  it("dòng đầu ĐÃ trừ vé, dòng sau thuộc sự kiện đã qua -> cả đơn hủy, vé dòng đầu được HOÀN LẠI", async () => {
+    await setEventStart(2, -1); // Acoustic (vé id 5) đã diễn ra, Rock (vé id 2) vẫn bán
+    const res = await postOrder({
+      items: [{ ticket_type_id: TT.acousticPremium, qty: 1 }, { ticket_type_id: TT.rockGold, qty: 1 }],
+    });
+    // Sắp theo id tăng dần: vé 2 (Rock) bị TRỪ trước, tới vé 5 (Acoustic) mới thấy đã diễn ra
+    // -> ném lỗi -> ROLLBACK -> vé 2 phải trở về 0
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.json().error.code, "EVENT_ALREADY_STARTED");
+    assert.equal(await soldQty(TT.rockGold), 0);
+    assert.equal(await orderCount(), 0);
+  });
+
+  it("20 người mua song song sự kiện đã qua -> tất cả 409, không trừ vé nào", async () => {
+    await setEventStart(1, -1);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => postOrder({ user: 1000 + i, items: [{ ticket_type_id: TT.rockGold, qty: 1 }] })),
+    );
+    assert.deepEqual(new Set(results.map((r) => r.statusCode)), new Set([409]));
+    assert.equal(await soldQty(TT.rockGold), 0);
+    assert.equal(await orderCount(), 0);
+  });
+
+  it("sự kiện CÒN 1 giờ nữa mới bắt đầu -> vẫn mua được", async () => {
+    await setEventStart(1, 1);
+    const res = await postOrder({ items: [{ ticket_type_id: TT.rockGold, qty: 1 }] });
+    assert.equal(res.statusCode, 201);
+    assert.equal(await soldQty(TT.rockGold), 1);
+  });
+
+  it("đơn tạo TRƯỚC giờ bắt đầu, gửi lại cùng mã SAU giờ bắt đầu -> 200 trả đơn cũ", async () => {
+    const key = randomUUID();
+    const first = await postOrder({ key, items: [{ ticket_type_id: TT.rockGold, qty: 1 }] });
+    assert.equal(first.statusCode, 201);
+    await setEventStart(1, -1);
+    const again = await postOrder({ key, items: [{ ticket_type_id: TT.rockGold, qty: 1 }] });
+    assert.equal(again.statusCode, 200); // đơn đã có từ trước, gửi lại không tạo gì mới
+    assert.equal(again.json().order.id, first.json().order.id);
+    assert.equal(await soldQty(TT.rockGold), 1);
   });
 });

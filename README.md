@@ -54,9 +54,9 @@ Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 | --- | --- |
 | `GET /health` | Tiến trình còn sống không (không kiểm tra DB) |
 | `GET /ready` | Sẵn sàng phục vụ không — 200 nếu DB ổn, 503 nếu DB không trả lời |
-| `GET /api/events` | Danh sách sự kiện đang mở bán |
-| `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại |
-| `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
+| `GET /api/events` | Danh sách sự kiện đang mở bán và **chưa diễn ra** |
+| `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại (sự kiện đã qua vẫn xem được) |
+| `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé (`SOLD_OUT`), sự kiện đã bắt đầu (`EVENT_ALREADY_STARTED`) hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
 | `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
 
 ## Định dạng chung của response

@@ -7,10 +7,12 @@ BEGIN;
 TRUNCATE order_items, orders, ticket_types, events RESTART IDENTITY CASCADE;
 
 -- 2 sự kiện đang mở bán + 1 sự kiện nháp (để kiểm tra API không lộ sự kiện nháp)
+-- Ngày TƯƠNG ĐỐI so với lúc chạy seed: dữ liệu mẫu không bao giờ "hết hạn"
+-- (sự kiện đã diễn ra thì không mua được vé và bị ẩn khỏi danh sách).
 INSERT INTO events (name, venue, starts_at, status) VALUES
-  ('Rock Night 2026',  'Sân vận động Mỹ Đình, Hà Nội',     '2026-12-20 19:00+07', 'on_sale'),
-  ('Acoustic Chill',   'Nhà hát Hòa Bình, TP.HCM',         '2026-12-27 20:00+07', 'on_sale'),
-  ('Tech Conf Hà Nội', 'Trung tâm Hội nghị Quốc gia',      '2027-01-10 08:00+07', 'draft');
+  ('Rock Night 2026',  'Sân vận động Mỹ Đình, Hà Nội',     now() + interval '30 days', 'on_sale'),
+  ('Acoustic Chill',   'Nhà hát Hòa Bình, TP.HCM',         now() + interval '37 days', 'on_sale'),
+  ('Tech Conf Hà Nội', 'Trung tâm Hội nghị Quốc gia',      now() + interval '45 days', 'draft');
 
 -- 4 loại vé cho mỗi sự kiện.
 -- Quy tắc: sự kiện đang mở bán (on_sale) thì MỌI loại vé phải có giá.

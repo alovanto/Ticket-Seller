@@ -35,6 +35,7 @@
 > | Loại | Nội dung |
 > | --- | --- |
 > | **Code chính** | `X-Request-Id` (UUID) trên mọi response, `request_id` trong body lỗi; schema response cho mọi route (`api/src/schemas/common.ts`); 13 test hợp đồng (`test/contract.test.ts`, 93 test) |
+> | **Code chính** | Chặn mua vé sự kiện đã diễn ra (`409 EVENT_ALREADY_STARTED`), ẩn sự kiện đã qua khỏi danh sách, seed dùng ngày tương đối (`now() + interval`), 9 test (102 test) |
 >
 > Hash của các commit: **xem `git log`**. Tài liệu không ghi "đã/chưa commit" nữa vì chữ đó dễ cũ.
 > Xóa các file tạm **không** ảnh hưởng gì tới code.
@@ -101,7 +102,8 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 2: giữ chỗ an toàn, idempotency, chống CSRF/DNS rebinding, 68 test | ✅ (`4f97e69`) |
 | Giới hạn số đơn đang giữ mỗi người (`MAX_ACTIVE_HOLDS_PER_USER`), 74 test | ✅ (`ee35554`) |
 | `npm run check` + `check:secrets`, 80 test | ✅ xong (hash: xem `git log`) |
-| Chặn mua vé sự kiện đã diễn ra (`starts_at > now()`) và dời ngày trong seed | ⏳ việc tiếp theo |
+| Request ID + schema cho response, 93 test | ✅ xong |
+| Chặn mua vé sự kiện đã diễn ra (`409 EVENT_ALREADY_STARTED`), seed ngày tương đối, 102 test | ✅ xong |
 | Phase 3 trở đi | Chưa làm (xem §10) |
 
 ---
@@ -303,7 +305,7 @@ throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, khôn
 | 401 | Chưa xác định được là ai | `UNAUTHENTICATED` |
 | 403 | Biết là ai/từ đâu nhưng không được phép | `ORIGIN_NOT_ALLOWED`, `CROSS_SITE_REQUEST_BLOCKED` |
 | 404 | Không có, **hoặc có nhưng không được biết** | `ORDER_NOT_FOUND` (đơn người khác), `TICKET_TYPE_NOT_FOUND` (sự kiện nháp) |
-| 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS` |
+| 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED` |
 | 415 | Body không phải JSON | `UNSUPPORTED_MEDIA_TYPE` |
 | 422 | Hiểu yêu cầu nhưng mâu thuẫn | `IDEMPOTENCY_KEY_REUSED` |
 | 500 | Lỗi bất ngờ | `INTERNAL_ERROR` |
@@ -662,12 +664,14 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 
 ## 10. Lộ trình tiếp theo và bẫy đã thấy trước
 
-### Việc ngay tiếp theo: chặn mua vé sự kiện đã diễn ra
-- Thêm `AND e.starts_at > now()` vào câu trừ vé, và vào `explainReserveFailure` (trả 404 hoặc mã riêng, cần quyết).
-- Danh sách `GET /api/events` cũng nên ẩn sự kiện đã qua.
-- Dời ngày trong `db/seed.sql` ra xa (hiện là 20/12/2026 và 27/12/2026), hoặc tính tương đối
-  (`now() + interval '30 days'`) để seed không "hết hạn".
-- Test: sự kiện có `starts_at` trong quá khứ thì không mua được.
+### Đã xong: chặn mua vé sự kiện đã diễn ra
+- `AND e.starts_at > now()` nằm **trong** câu UPDATE trừ vé (không SELECT kiểm tra riêng trước -> không có khe hở).
+- `explainReserveFailure` xét theo thứ tự: không có / nháp / chưa giá -> 404 `TICKET_TYPE_NOT_FOUND`
+  (nháp đã qua vẫn 404, không lộ), rồi đã diễn ra -> 409 `EVENT_ALREADY_STARTED`, rồi hết vé -> 409 `SOLD_OUT`.
+- `GET /api/events` ẩn sự kiện đã qua; `GET /api/events/:id` **vẫn** trả chi tiết (người dùng chọn).
+- Ngừng bán đúng lúc `starts_at`. Muốn đóng sớm hơn thì thêm cột `sales_end_at` (chưa có trong đặc tả).
+- Seed dùng `now() + interval '30 days'`… nên không "hết hạn". Test đổi giờ bằng `UPDATE events SET starts_at`.
+- Gửi lại cùng Idempotency-Key **sau** giờ bắt đầu vẫn trả 200 đơn cũ (đường nhanh chạy trước transaction).
 
 ### Phase 3: thanh toán giả lập, xuất vé
 - **Quyết trước khi code (hỏi người dùng):** có thêm trạng thái `pending` như `Design.md` không.

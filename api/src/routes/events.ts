@@ -64,7 +64,8 @@ const eventDetailSchema = {
 
 export const eventRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
-  // GET /api/events — danh sách sự kiện ĐANG MỞ BÁN, sắp diễn ra trước
+  // GET /api/events — danh sách sự kiện ĐANG MỞ BÁN và CHƯA DIỄN RA, sắp diễn ra trước
+  // (xem chi tiết /api/events/:id thì sự kiện đã qua VẪN hiện, chỉ là không mua được)
   // -------------------------------------------------------------------------
   app.get("/api/events", {
     schema: {
@@ -81,7 +82,7 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
     const { rows } = await pool.query<EventRow>(
       `SELECT id, name, venue, starts_at, status
          FROM events
-        WHERE status = 'on_sale'
+        WHERE status = 'on_sale' AND starts_at > now()
         ORDER BY starts_at, id`,
     );
     return { events: rows };

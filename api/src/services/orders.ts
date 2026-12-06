@@ -217,6 +217,8 @@ async function reserveAndCreate(
     // Hai người cùng trừ một dòng: Postgres khóa dòng, người sau CHỜ người trước
     // xong, rồi kiểm tra lại điều kiện trên số liệu MỚI -> không thể cùng thấy "còn 1".
     // Đồng thời lấy GIÁ từ DB (không bao giờ tin giá client gửi lên).
+    // Kiểm tra "sự kiện chưa diễn ra" cũng nằm TRONG câu này (không SELECT riêng trước):
+    // kiểm tra và trừ vé là một thao tác duy nhất, không có khe hở thời gian ở giữa.
     const { rows } = await client.query<{ id: number; name: string; price: number; event_id: number }>(
       `UPDATE ticket_types tt
           SET sold_qty = tt.sold_qty + $2
@@ -224,6 +226,7 @@ async function reserveAndCreate(
         WHERE tt.id = $1
           AND e.id = tt.event_id
           AND e.status = 'on_sale'
+          AND e.starts_at > now()
           AND tt.price IS NOT NULL
           AND tt.sold_qty + $2 <= tt.total_qty
         RETURNING tt.id, tt.name, tt.price, tt.event_id`,
@@ -264,8 +267,9 @@ async function reserveAndCreate(
 
 // UPDATE không trừ được dòng nào -> tìm lý do để báo đúng mã lỗi
 async function explainReserveFailure(client: PoolClient, item: OrderItemInput): Promise<AppError> {
-  const { rows } = await client.query<{ available: number; status: string; price: number | null }>(
-    `SELECT tt.total_qty - tt.sold_qty AS available, e.status, tt.price
+  const { rows } = await client.query<{ available: number; status: string; price: number | null; started: boolean }>(
+    `SELECT tt.total_qty - tt.sold_qty AS available, e.status, tt.price,
+            e.starts_at <= now() AS started
        FROM ticket_types tt
        JOIN events e ON e.id = tt.event_id
       WHERE tt.id = $1`,
@@ -275,6 +279,11 @@ async function explainReserveFailure(client: PoolClient, item: OrderItemInput): 
   // Không có / sự kiện nháp / chưa có giá -> 404, không lộ là nó tồn tại
   if (!row || row.status !== "on_sale" || row.price === null) {
     return new AppError(404, "TICKET_TYPE_NOT_FOUND", `Không có loại vé ${item.ticket_type_id} đang mở bán`);
+  }
+  // Xét SAU nhánh 404 (sự kiện nháp đã qua vẫn là 404, không lộ là nó tồn tại)
+  // và TRƯỚC nhánh hết vé (sự kiện đã diễn ra thì còn vé hay không cũng không mua được)
+  if (row.started) {
+    return new AppError(409, "EVENT_ALREADY_STARTED", "Sự kiện đã bắt đầu hoặc đã diễn ra, không thể mua vé");
   }
   return new AppError(
     409,

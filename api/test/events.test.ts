@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.ts";
-import { closeAll, resetData, setupTestDatabase } from "./helpers/db.ts";
+import { adminPool, closeAll, resetData, setupTestDatabase } from "./helpers/db.ts";
 import { withoutRequestId } from "./helpers/http.ts";
 
 let app: FastifyInstance;
@@ -36,6 +36,27 @@ describe("GET /api/events", () => {
     assert.equal(res.statusCode, 200);
     const names = res.json().events.map((e: { name: string }) => e.name);
     assert.deepEqual(names, ["Rock Night 2026", "Acoustic Chill"]);
+  });
+});
+
+describe("Sự kiện đã diễn ra", () => {
+  it("bị ẩn khỏi danh sách, nhưng xem chi tiết VẪN được (chỉ là không mua được)", async () => {
+    await adminPool.query("UPDATE events SET starts_at = now() - interval '1 hour' WHERE id = 1");
+
+    const list = await app.inject({ method: "GET", url: "/api/events" });
+    const names = list.json().events.map((e: { name: string }) => e.name);
+    assert.deepEqual(names, ["Acoustic Chill"]);
+
+    const detail = await app.inject({ method: "GET", url: "/api/events/1" });
+    assert.equal(detail.statusCode, 200);
+    assert.equal(detail.json().event.name, "Rock Night 2026");
+  });
+
+  it("dữ liệu mẫu dùng ngày tương đối: mọi sự kiện đều ở tương lai ngay sau khi seed", async () => {
+    const { rows } = await adminPool.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM events WHERE starts_at <= now() + interval '7 days'",
+    );
+    assert.equal(rows[0]?.n, 0);
   });
 });
 
