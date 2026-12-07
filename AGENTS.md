@@ -62,8 +62,8 @@ theo bảng "Sửa file nào thì đọc mục nào" ở dưới. (OpenCode tự
 ## Bất biến phải giữ (đây chính là "kiến trúc")
 Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm tới một điều thì phải có test chứng minh nó vẫn đúng.
 1. `ticket_types.sold_qty <= total_qty` (CHECK ở DB). `sold_qty` = vé đã bị lấy, **gồm cả đang giữ**.
-2. `sold_qty` = tổng `order_items.qty` của loại vé đó. Hiện tại tính **mọi** đơn;
-   **từ phase 4** (worker nhả vé) đổi thành: chỉ tính đơn `held` và `paid`. Test kiểm tra sau mỗi test đơn hàng.
+2. `sold_qty` = tổng `order_items.qty` của các đơn **`held` và `paid`** (từ phase 4: đơn `expired` đã trả vé về kho).
+   Test kiểm tra sau mỗi test đơn hàng. Worker **không** nhả đơn đang có payment `processing`.
 3. `orders.status = 'paid'` khi và chỉ khi `paid_at IS NOT NULL` (CHECK ở DB).
 4. `UNIQUE (user_id, idempotency_key)`: một mã chỉ tạo **một** đơn; gửi lại cùng mã + cùng nội dung → 200 đơn cũ.
 5. Mỗi user tối đa `MAX_ACTIVE_HOLDS_PER_USER` đơn `held` chưa hết hạn (đếm **sau khi** lấy khóa user).
@@ -86,6 +86,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `db/migrations/` (file mới) | §5.6, §7.1, §6.11 |
 | `api/src/security.ts` | §6.8 |
 | `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
+| `api/src/services/expiry.ts` (worker nhả vé) | §6.3, §6.13, §7.2, §10 Phase 4 |
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
@@ -162,6 +163,7 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/services/payments.ts` | Thanh toán 3 bước: payment `processing` → gọi cổng → `paid` + xuất vé |
 | `api/src/payments/` | Hợp đồng `PaymentGateway` + các adapter (hiện: cổng giả) |
 | `api/src/services/tickets.ts` | Sinh mã vé, đọc vé của user |
+| `api/src/services/expiry.ts` | Nhả vé đơn quá hạn theo lô (`FOR UPDATE SKIP LOCKED`), worker phase 4 gọi |
 | `api/src/schemas/` | Schema vào/ra dùng chung (DTO) |
 | `db/migrations/` | Cấu trúc DB (chỉ thêm file mới) |
 | `api/test/` | Test, chạy trên DB `ticket_seller_test` |

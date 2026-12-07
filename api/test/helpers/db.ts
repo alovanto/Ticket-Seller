@@ -52,12 +52,14 @@ export async function closeAll(app?: FastifyInstance): Promise<void> {
   await adminPool.end();
 }
 
-// Bất biến quan trọng nhất: với MỌI loại vé, sold_qty = tổng qty trong các đơn
+// Bất biến quan trọng nhất: với MỌI loại vé, sold_qty = tổng qty trong các đơn CÒN GIỮ VÉ.
+// Từ phase 4: chỉ đơn 'held' (kể cả đã quá hạn mà worker chưa nhả) và 'paid'. Đơn 'expired' đã trả vé.
 export async function findInconsistentTicketTypes(): Promise<{ id: number; sold_qty: number; in_orders: number }[]> {
   const { rows } = await adminPool.query<{ id: number; sold_qty: number; in_orders: number }>(
     `SELECT tt.id, tt.sold_qty, COALESCE(SUM(oi.qty), 0)::int AS in_orders
        FROM ticket_types tt
-       LEFT JOIN order_items oi ON oi.ticket_type_id = tt.id
+       LEFT JOIN (order_items oi JOIN orders o ON o.id = oi.order_id AND o.status IN ('held', 'paid'))
+              ON oi.ticket_type_id = tt.id
       GROUP BY tt.id
      HAVING tt.sold_qty <> COALESCE(SUM(oi.qty), 0)`,
   );
