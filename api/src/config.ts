@@ -106,6 +106,12 @@ export const config = {
     // Cổng giả: thời gian "ngân hàng xử lý" (ms), để chạy thử thấy giống thật
     fakeLatencyMs: optionalNonNegativeInt("FAKE_PAYMENT_LATENCY_MS", 300),
   },
+  // Worker nền (npm run worker) — phase 4
+  worker: {
+    // Bao lâu quét đơn quá hạn một lần (ms). Chỉ quyết định vé QUAY LẠI KHO chậm tối đa bao lâu,
+    // không ảnh hưởng tính đúng: thanh toán tự so expires_at, không chờ worker.
+    intervalMs: optionalInt("WORKER_INTERVAL_MS", 5000),
+  },
   // API kết nối bằng user "app" quyền tối thiểu — KHÔNG cần mật khẩu admin
   db: {
     ...dbTarget(),
