@@ -108,6 +108,7 @@ export async function buildApp(
   app.setErrorHandler((err: Error & { validation?: unknown; statusCode?: number; code?: string }, request, reply) => {
     // Lỗi nghiệp vụ có chủ đích (hết vé, trùng mã...) -> trả đúng mã và thông báo
     if (err instanceof AppError) {
+      reply.headers(err.headers);
       return reply.code(err.statusCode).send(errorBody(request, err.code, err.message));
     }
 

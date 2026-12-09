@@ -6,11 +6,14 @@
 export class AppError extends Error {
   readonly statusCode: number;
   readonly code: string;
+  // Header gửi kèm (vd Retry-After của 429). Chỉ header do server tự đặt, không bao giờ lấy từ client.
+  readonly headers: Readonly<Record<string, string>>;
 
-  constructor(statusCode: number, code: string, message: string) {
+  constructor(statusCode: number, code: string, message: string, headers: Record<string, string> = {}) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
     this.code = code;
+    this.headers = headers;
   }
 }

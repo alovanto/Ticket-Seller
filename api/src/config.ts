@@ -142,6 +142,20 @@ const sessionIdleDays = optionalInt("SESSION_IDLE_DAYS", 7);
 if (sessionIdleDays > sessionTtlDays) {
   throw new Error(`SESSION_IDLE_DAYS (${sessionIdleDays}) không được lớn hơn SESSION_TTL_DAYS (${sessionTtlDays}).`);
 }
+// Chống dò mật khẩu (phase 5 bước 4). Người dùng chọn: làm chậm + khóa tạm theo cặp (email + IP),
+// không khóa cứng cả tài khoản (khóa cứng = ai cũng khóa được tài khoản người khác bằng cách cố tình gõ sai).
+const throttleWindowMinutes = optionalInt("AUTH_THROTTLE_WINDOW_MINUTES", 15);
+const throttleDelayAfter = optionalInt("AUTH_THROTTLE_DELAY_AFTER", 5);
+const throttleLockAfter = optionalInt("AUTH_THROTTLE_LOCK_AFTER", 10);
+if (throttleDelayAfter >= throttleLockAfter) {
+  throw new Error(
+    `AUTH_THROTTLE_DELAY_AFTER (${throttleDelayAfter}) phải NHỎ HƠN AUTH_THROTTLE_LOCK_AFTER (${throttleLockAfter}).`,
+  );
+}
+const throttleIpMaxEmails = optionalInt("AUTH_THROTTLE_IP_MAX_EMAILS", 20);
+const throttleRegisterMaxPerIp = optionalInt("AUTH_THROTTLE_REGISTER_MAX_PER_IP", 10);
+const throttleAccountAlertFailures = optionalInt("AUTH_THROTTLE_ACCOUNT_ALERT_FAILURES", 50);
+
 // Cookie chỉ gửi qua HTTPS. Dev trên http://localhost vẫn chạy (trình duyệt coi localhost là an toàn).
 // Tắt (=false) chỉ để thử trên máy khác qua http trong mạng nội bộ; production BẮT BUỘC bật.
 const sessionCookieSecure = oneOf("SESSION_COOKIE_SECURE", ["true", "false"] as const, "true") === "true";
@@ -211,6 +225,20 @@ export const config = {
       // Tiền tố "__Host-": trình duyệt CHỈ nhận cookie này khi có Secure, Path=/ và không có Domain
       // -> trang con khác (vd evil.ticket.vn) không ghi đè được cookie phiên. Không Secure thì không dùng được tiền tố.
       cookieName: sessionCookieSecure ? "__Host-sid" : "sid",
+    },
+    throttle: {
+      // Chỉ đếm các lần thử trong khung này. Cũng là thời gian khóa tạm (tính từ lần sai cuối).
+      windowMinutes: throttleWindowMinutes,
+      // Cặp (email + IP) sai từ bấy nhiêu lần (kể từ lần đúng gần nhất) -> phải chờ 1s, 2s, 4s... (tối đa 60s)
+      delayAfter: throttleDelayAfter,
+      // ... sai tới bấy nhiêu lần -> khóa tạm cặp đó (IP khác vẫn đăng nhập được)
+      lockAfter: throttleLockAfter,
+      // Một IP sai trên bấy nhiêu email KHÁC NHAU -> chặn IP đó (credential stuffing)
+      ipMaxEmails: throttleIpMaxEmails,
+      // Một IP đăng ký bấy nhiêu lần trong khung -> chặn (dò email nào đã có tài khoản qua 409 EMAIL_TAKEN)
+      registerMaxPerIp: throttleRegisterMaxPerIp,
+      // Một tài khoản bị sai bấy nhiêu lần trong 1 giờ từ MỌI IP -> KHÔNG khóa, chỉ báo động + gửi thư cảnh báo
+      accountAlertFailures: throttleAccountAlertFailures,
     },
   },
   // Không cho một truy vấn giữ chặt kết nối mãi: pool chỉ có 10 kết nối, 10 request kẹt là API đứng hình

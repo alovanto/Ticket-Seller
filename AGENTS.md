@@ -88,6 +88,13 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
     của API và worker.
     **Phiên:** DB chỉ lưu SHA-256 của token (`hashToken`); đăng xuất = `revoked_at`, không xóa; đăng nhập sai luôn là
     MỘT lỗi `INVALID_CREDENTIALS` và email lạ vẫn băm mồi; mỗi lần đăng nhập cấp token mới.
+    **Phiên gắn mật khẩu:** phiên chỉ hợp lệ khi `sessions.session_version = users.session_version`. Vô hiệu mọi phiên
+    **chỉ** qua `revokeAllSessionsInTx` (tăng version + đặt `revoked_at`). Đăng nhập tạo phiên **chỉ** qua
+    `createSession(userId, hash vừa kiểm tra)`. Thư cho người dùng: ghi vào `email_outbox` trong cùng transaction, không
+    gửi email trực tiếp trong request.
+    **Chống dò mật khẩu:** mọi chỗ kiểm tra mật khẩu (đăng nhập, đổi mật khẩu) và đăng ký **phải** đi qua
+    `throttled()` (`api/src/auth/throttle.ts`), và kiểm tra chặn **trước** khi băm. Không bao giờ `sleep` phía server
+    để "làm chậm"; trả 429 + `Retry-After`. Không khóa cứng cả tài khoản.
     **Danh tính:** "ai đang gọi" chỉ lấy từ phiên qua `requireUser`; không nhận user id từ header/URL/body.
     `orders.user_id`, `payments.user_id` có khóa ngoại tới `users`. Giới hạn đơn giữ và idempotency tính theo tài khoản.
 
@@ -101,7 +108,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
 | `api/src/services/expiry.ts` (worker nhả vé) | §6.3, §6.13, §7.2, §10 Phase 4 |
 | `api/src/services/reconciliation.ts`, `api/src/worker.ts` | §6.13, §6.14, §7.2 |
-| `api/src/auth/*`, `api/src/services/users.ts`, `api/src/routes/auth.ts` | §6.15, §6.16, §6.4, §7.3 |
+| `api/src/auth/*`, `api/src/services/users.ts`, `api/src/routes/auth.ts` | §6.15, §6.16, §6.18, §6.4, §7.3 |
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
@@ -173,8 +180,9 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/services/orders.ts` | Giữ chỗ: khóa, đếm, trừ vé, chống trùng |
 | `api/src/config.ts` | Đọc và kiểm tra biến môi trường (fail fast) |
 | `api/src/auth/password.ts` | Băm/kiểm tra mật khẩu scrypt, chuỗi hash tự ghi tham số |
-| `api/src/auth/session.ts` | Phiên đăng nhập: tạo, tra (`requireUser`), thu hồi, cookie |
-| `api/src/services/users.ts`, `api/src/routes/auth.ts` | Đăng ký, đăng nhập, đăng xuất, `/api/auth/me` |
+| `api/src/auth/session.ts` | Phiên đăng nhập: tạo, tra (`requireUser`), thu hồi, cookie, `SESSION_REVOKED` |
+| `api/src/auth/throttle.ts` | Chống dò mật khẩu: `throttled()`, luật cặp (email + IP), theo IP, theo tài khoản |
+| `api/src/services/users.ts`, `api/src/routes/auth.ts` | Đăng ký, đăng nhập, đăng xuất, đổi mật khẩu, đăng xuất mọi thiết bị, `/api/auth/me` |
 | `api/src/db.ts` | Pool kết nối, `withTransaction` |
 | `api/scripts/check.ts` | `npm run check`: mọi bước kiểm tra trong một lệnh |
 | `api/scripts/lib/secrets.ts` | `npm run check:secrets`: quét mật khẩu thật trong thay đổi |

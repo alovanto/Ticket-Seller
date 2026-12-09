@@ -27,3 +27,11 @@ if (!process.env.POSTGRES_DB.endsWith("_test")) {
 process.env.SESSION_TTL_DAYS = "30";
 process.env.SESSION_IDLE_DAYS = "7";
 process.env.SESSION_COOKIE_SECURE = "true";
+// Chống dò mật khẩu: ngưỡng RẤT CAO cho test chung (nhiều test cố tình đăng nhập sai liên tục từ cùng 127.0.0.1,
+// vd test đo thời gian trả lời). Test chống dò dùng ngưỡng nhỏ riêng: test/helpers/env-throttle.ts
+process.env.AUTH_THROTTLE_WINDOW_MINUTES = "15";
+process.env.AUTH_THROTTLE_DELAY_AFTER = "100000";
+process.env.AUTH_THROTTLE_LOCK_AFTER = "200000";
+process.env.AUTH_THROTTLE_IP_MAX_EMAILS = "100000";
+process.env.AUTH_THROTTLE_REGISTER_MAX_PER_IP = "100000";
+process.env.AUTH_THROTTLE_ACCOUNT_ALERT_FAILURES = "100000";

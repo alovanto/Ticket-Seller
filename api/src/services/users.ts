@@ -1,8 +1,9 @@
-// Tài khoản người dùng (phase 5): đăng ký. Không biết gì về HTTP.
-import { pool } from "../db.ts";
+// Tài khoản người dùng (phase 5): đăng ký, đăng nhập, đổi mật khẩu. Không biết gì về HTTP.
+import { pool, withTransaction } from "../db.ts";
 import { config } from "../config.ts";
 import { AppError } from "../errors.ts";
-import { hashPassword, passwordLength, verifyPassword } from "../auth/password.ts";
+import { hashPassword, normalizePassword, passwordLength, verifyPassword } from "../auth/password.ts";
+import { createSessionInTx, revokeAllSessionsInTx } from "../auth/session.ts";
 
 export const PASSWORD_MAX_LENGTH = 128; // chặn chuỗi khổng lồ; câu mật khẩu dài cỡ nào cũng dư
 
@@ -81,7 +82,11 @@ export function getDummyHash(): Promise<string> {
   return dummyHash;
 }
 
-export async function authenticate(input: { email: string; password: string }): Promise<UserView> {
+// passwordHash: hash ĐANG nằm trong DB mà mật khẩu vừa khớp (sau khi băm lại nếu có). createSession dùng nó
+// để chỉ cấp phiên khi mật khẩu chưa bị đổi trong lúc đăng nhập.
+export type Authenticated = { user: UserView; passwordHash: string };
+
+export async function authenticate(input: { email: string; password: string }): Promise<Authenticated> {
   // Không kiểm tra định dạng email ở đây: email sai định dạng cũng chỉ là "không tìm thấy",
   // đi đúng con đường (và thời gian) đó.
   const email = normalizeEmail(input.email);
@@ -99,16 +104,82 @@ export async function authenticate(input: { email: string; password: string }): 
   const { ok, needsRehash } = await verifyPassword(input.password, found.password_hash);
   if (!ok) throw invalidCredentials();
 
+  let passwordHash = found.password_hash;
   if (needsRehash) {
     // Tham số scrypt đã được nâng trong config -> băm lại theo tham số mới (chỉ làm được lúc này, vì đây là
     // lúc DUY NHẤT server có mật khẩu thật). Điều kiện password_hash = hash cũ: nếu đúng lúc đó người dùng
     // vừa đổi mật khẩu ở chỗ khác thì không ghi đè lên mật khẩu mới.
     const upgraded = await hashPassword(input.password);
-    await pool.query("UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3", [
+    const { rowCount } = await pool.query("UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3", [
       found.id,
       upgraded,
       found.password_hash,
     ]);
+    if (rowCount === 1) passwordHash = upgraded;
   }
-  return { id: found.id, email: found.email, created_at: found.created_at };
+  return { user: { id: found.id, email: found.email, created_at: found.created_at }, passwordHash };
+}
+
+// ---------------------------------------------------------------------------
+// ĐỔI MẬT KHẨU: thay mật khẩu + vô hiệu MỌI phiên (mọi thiết bị) + cấp phiên mới cho máy đang dùng
+// + ghi thư "mật khẩu vừa được đổi" vào hộp thư đi. Trả token phiên mới.
+//
+// Người gọi đã đăng nhập (route kiểm tra), nhưng vẫn PHẢI nhập mật khẩu hiện tại: phiên có thể bị đánh cắp
+// (quên đăng xuất ở máy công cộng) -> không hỏi lại thì kẻ cầm phiên đổi mật khẩu và khóa chủ thật ra ngoài.
+// ---------------------------------------------------------------------------
+export async function changePassword(input: {
+  userId: number;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ token: string }> {
+  // Rẻ nhất trước: mật khẩu mới sai luật thì khỏi tốn ~100ms băm
+  checkPasswordPolicy(input.newPassword);
+
+  const { rows } = await pool.query<{ email: string; password_hash: string }>(
+    "SELECT email, password_hash FROM users WHERE id = $1",
+    [input.userId],
+  );
+  const found = rows[0];
+  if (!found) throw new Error(`Phiên hợp lệ nhưng không có user ${input.userId}`); // khóa ngoại đã chặn
+
+  const { ok } = await verifyPassword(input.currentPassword, found.password_hash);
+  // 403 chứ không phải 401: khách VẪN đang đăng nhập; 401 làm frontend tưởng bị đăng xuất.
+  if (!ok) throw new AppError(403, "INVALID_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng");
+
+  // So sau chuẩn hóa Unicode: cùng một câu gõ bằng hai bộ gõ khác nhau vẫn là "không đổi"
+  if (normalizePassword(input.newPassword) === normalizePassword(input.currentPassword)) {
+    throw new AppError(400, "PASSWORD_UNCHANGED", "Mật khẩu mới phải khác mật khẩu hiện tại");
+  }
+
+  // Băm NGOÀI transaction: tốn ~100ms + nhiều MB RAM, không giữ kết nối và khóa trong lúc đó
+  const newHash = await hashPassword(input.newPassword);
+
+  return withTransaction(async (client) => {
+    // Ghi có điều kiện "hash vẫn là cái mình vừa kiểm tra": 2 lần đổi cùng lúc (2 tab) đều qua bước kiểm tra
+    // với mật khẩu cũ, nhưng chỉ lần đến trước ghi được; lần sau thấy 0 dòng -> 409, không đè mật khẩu vừa đặt.
+    // Câu này khóa dòng users tới hết transaction (thứ tự khóa: users -> sessions).
+    const { rowCount } = await client.query(
+      "UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3",
+      [input.userId, newHash, found.password_hash],
+    );
+    if (rowCount !== 1) {
+      throw new AppError(409, "PASSWORD_CHANGED_CONCURRENTLY", "Mật khẩu vừa được đổi ở nơi khác, hãy đăng nhập lại");
+    }
+
+    const version = await revokeAllSessionsInTx(client, input.userId);
+    const token = await createSessionInTx(client, input.userId, version);
+
+    // Báo cho chủ tài khoản qua KÊNH KHÁC (email): nếu chính kẻ xấu vừa đổi, chủ thật vẫn biết.
+    // Cùng transaction: đổi thành công <=> chắc chắn có thư chờ gửi (phase 7 gửi).
+    await client.query("INSERT INTO email_outbox (user_id, to_email, kind) VALUES ($1, $2, 'password_changed')", [
+      input.userId,
+      found.email,
+    ]);
+    return { token };
+  });
+}
+
+// ĐĂNG XUẤT MỌI THIẾT BỊ (kể cả máy đang dùng): dùng khi nghi lộ phiên mà không muốn đổi mật khẩu.
+export async function logoutEverywhere(userId: number): Promise<void> {
+  await withTransaction((client) => revokeAllSessionsInTx(client, userId));
 }

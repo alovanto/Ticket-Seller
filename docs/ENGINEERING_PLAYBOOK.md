@@ -126,7 +126,9 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 5 bước 1: bảng `users` (migration 006), `POST /api/auth/register`, băm scrypt (`api/src/auth/password.ts`), 252 test | ✅ xong (§6.15) |
 | Phase 5 bước 2: bảng `sessions` (migration 007), `POST /api/auth/login`, `/logout`, `GET /api/auth/me`, cookie qua `@fastify/cookie` 11.1.5 (ghim), 270 test | ✅ xong (§6.16) |
 | Phase 5 bước 3: bỏ `X-User-Id`, đơn/thanh toán/vé lấy người dùng từ phiên (`requireUser`); khóa ngoại `orders`/`payments.user_id` → `users` (migration 008); test đăng nhập qua `test/helpers/auth.ts`, 277 test | ✅ xong (§6.17) |
-| Phase 5 còn lại (đổi mật khẩu + đăng xuất mọi thiết bị, bước 4 chống dò mật khẩu) | Chưa làm. Đã chốt: **session ID lưu trong Postgres** (không JWT), băm mật khẩu bằng **scrypt có sẵn của Node**, tham số đọc từ cấu hình và lưu kèm trong chuỗi hash để đổi được về sau. Xem §10 |
+| Phase 5 bước 5a: đổi mật khẩu (`POST /api/auth/password`), đăng xuất mọi thiết bị (`/logout-all`), phiên gắn `session_version`, hộp thư đi `email_outbox` (migration 009), 290 test | ✅ xong (§6.18) |
+| Phase 5 bước 5b: phiên bị vô hiệu do thay đổi bảo mật → `401 SESSION_REVOKED` (câu chung), 294 test | ✅ xong (§6.18) |
+| Phase 5 bước 4: chống dò mật khẩu (`api/src/auth/throttle.ts`, bảng `auth_attempts` migration 010), 429 + `Retry-After`, 307 test | ✅ xong (§6.19) |
 
 ### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
 Người dùng (quyết định ngày 2026-12-07): câu hỏi vụn về chi tiết code/DB **chậm và không còn phù hợp**.
@@ -791,6 +793,66 @@ gọi /login), nhưng cookie vẫn đi qua `requireUser` thật. Bẫy đã gặ
 `test/session-orders.test.ts` đi luồng thật đăng ký → đăng nhập → mua → trả tiền → đăng xuất.
 Phá thử (đều đỏ, đã khôi phục): route lại tin `X-User-Id`; bỏ khóa ngoại orders → users.
 
+### 6.18 Đổi mật khẩu phải đá MỌI phiên ra, kể cả phiên chen ngang (phase 5 bước 5a)
+**Tình huống:** người ta đổi mật khẩu vì nghi bị lộ. Nếu chỉ "đổi hash rồi thu hồi các phiên đang có", vẫn còn khe:
+đăng nhập là **kiểm tra mật khẩu → INSERT phiên** (đọc → kiểm tra → ghi). Kẻ biết mật khẩu cũ qua bước kiểm tra,
+đúng lúc đó chủ thật đổi mật khẩu và thu hồi phiên, rồi INSERT của kẻ xấu mới chạy → phiên mới, sống, bằng mật khẩu cũ.
+
+**Cách giải: phiên và mật khẩu liên kết bằng `session_version`** ("mã ổ khóa").
+- `users.session_version` + `sessions.session_version` (migration 009). Tra phiên so hai mã; lệch = 401.
+- Đổi mật khẩu / đăng xuất mọi nơi: `revokeAllSessionsInTx` tăng mã (thứ THẬT SỰ chặn) và đặt `revoked_at`
+  (dấu vết điều tra). Không phải đi tìm từng phiên: phiên nào mang mã cũ, kể cả phiên chưa COMMIT lúc thu hồi, đều chết.
+- Đăng nhập: `INSERT INTO sessions … SELECT u.session_version … FROM users u WHERE u.id = $1 AND u.password_hash = $hash`.
+  Đổi mật khẩu COMMIT trước → hash khác → 0 dòng → 401. INSERT chạy trước → phiên mang mã cũ → chết khi mã tăng.
+  Không cần khóa, vì mã được so ở MỌI request.
+- Đổi mật khẩu: kiểm tra luật mật khẩu mới (rẻ) → kiểm tra mật khẩu hiện tại (403 nếu sai) → băm NGOÀI transaction →
+  transaction: `UPDATE users … WHERE password_hash = <hash cũ>` (0 dòng → 409, chống 2 tab đè nhau) → tăng mã + thu hồi
+  → cấp phiên mới cho máy đang dùng → ghi `email_outbox`. Thứ tự khóa: `users` → `sessions`.
+- **Transactional outbox:** thư báo "mật khẩu vừa đổi" được INSERT cùng transaction, phase 7 mới gửi. Gửi email ngay trong
+  request là gọi hệ thống ngoài giữa chừng (bài học §6.13): mail chậm làm hỏng đổi mật khẩu, hoặc đổi lỗi mà thư đã đi.
+
+**Test:** `test/password-change.test.ts` (13 test). Khe chen ngang được dựng TẤT ĐỊNH bằng cách gọi thẳng
+`authenticate()` → đổi mật khẩu → `createSession()`, và bằng cách chèn tay một phiên mã cũ với `revoked_at` NULL.
+Phá thử (đều đỏ, đã khôi phục): bỏ `password_hash = <cũ>` khi đổi; bỏ kiểm tra hash khi tạo phiên; bỏ so mã khi tra phiên;
+không tăng mã; không đặt `revoked_at`. Bẫy: chạy 2 file test **song song** trên cùng DB test cho ra hàng loạt đỏ giả,
+luôn chạy với `--test-concurrency=1` như `npm test`.
+
+**Bước 5b — `SESSION_REVOKED`:** phiên có thật nhưng `session_version` cũ hơn tài khoản → `401 SESSION_REVOKED`, câu chung
+"thay đổi bảo mật trên tài khoản". Tự đăng xuất / hết hạn thì mã vẫn khớp → vẫn `UNAUTHENTICATED`. Câu SQL tra lý do chỉ
+chạy khi phiên đã không hợp lệ, request bình thường không tốn thêm. Phá thử: `<` thành `<=` (tự đăng xuất cũng thành
+REVOKED); bỏ tra lý do. Đều đỏ.
+
+### 6.19 Chống dò mật khẩu (phase 5 bước 4)
+**Tình huống:** kẻ xấu thử hàng nghìn mật khẩu cho một tài khoản, hoặc thử danh sách email + mật khẩu lộ từ trang khác
+(credential stuffing). Khóa cứng tài khoản sau N lần sai thì chính kẻ xấu khóa được tài khoản của bất kỳ ai.
+
+**Cách giải** (`api/src/auth/throttle.ts`, bảng `auth_attempts`): ba luật, đọc ngưỡng từ `AUTH_THROTTLE_*`.
+- **A. Cặp (email + IP):** sai ≥ 5 (từ lần đúng gần nhất, trong 15 phút) → chờ 1s, 2s, 4s… (≤ 60s) sau lần sai cuối;
+  sai ≥ 10 → khóa tạm 15 phút **chỉ với IP đó**. Chủ thật ở IP khác vẫn vào.
+- **B. Theo IP:** sai trên ≥ 20 email khác nhau → chặn IP. Đăng ký ≥ 10 lần/IP → chặn (dò email qua 409).
+- **C. Theo tài khoản:** ≥ 50 lần sai/giờ từ mọi IP → **không chặn**, log báo động + thư `suspicious_login_attempts`
+  (tối đa 1 thư/giờ).
+Đăng nhập và đổi mật khẩu dùng **chung** bộ đếm.
+
+**Bốn quyết định:**
+1. "Làm chậm" = trả `429` + `Retry-After` ngay. Server `sleep` thì mỗi request giữ tài nguyên vài giây: lớp phòng thủ
+   thành công cụ DoS.
+2. Kiểm tra chặn **trước** khi băm scrypt (bị chặn thì không tốn ~100ms CPU + 32 MiB).
+3. **Ghi sổ trước, đếm sau:** INSERT `pending` → COUNT (tính cả `pending` của request khác) → vượt ngưỡng thì `blocked`.
+   Đếm trước rồi mới ghi là "đọc → kiểm tra → ghi": 20 request cùng lúc cùng thấy "mới sai 0 lần" và cùng lọt.
+   Lần bị chặn (`blocked`) không tính là lần sai, nên người thật bấm lại lúc bị chặn không bị kéo dài thời gian.
+4. Đếm theo **email**, không theo user_id: email không tồn tại bị chặn y hệt email có thật, cùng câu, cùng `Retry-After`.
+
+**IP:** IPv6 rút về dải `/64`; IPv4 bọc trong IPv6 (`::ffff:a.b.c.d`) rút về IPv4. Bẫy phase 8: sau reverse proxy,
+`request.ip` là IP của proxy, còn IP thật nằm ở `X-Forwarded-For` mà **client tự điền được**. Chỉ bật `trustProxy`
+của Fastify khi biết chắc có proxy phía trước, và chỉ tin đúng số tầng proxy đó.
+
+**Test:** `test/throttle.test.ts` (13 test) dùng ngưỡng nhỏ trong `test/helpers/env-throttle.ts` (import NGAY SAU
+`helpers/env.ts`, vì `env.ts` đặt ngưỡng rất cao cho các test khác cố tình đăng nhập sai liên tục). Thời gian trôi qua
+được giả lập bằng cách lùi `created_at`, không ngủ thật. "Không băm khi bị chặn" được chứng minh bằng hash đúng định dạng
+nhưng hỏng: kiểm tra mật khẩu thì ra 500, bị chặn thì ra 429. Phá thử (đều đỏ): không đếm `pending` (test 20 request
+song song); tính `blocked` là lần sai; bỏ giới hạn 1 thư/giờ.
+
 ---
 
 ## 7. Bộ câu hỏi tự kiểm tra (checklist)
@@ -942,7 +1004,13 @@ Hoàn tiền tự động (`refund()`, trạng thái `refunded`): **phase 10**, 
 - Migration 008: `orders.user_id`, `payments.user_id REFERENCES users(id)` (✅ bước 3).
 - Người dùng chọn (2026-12-09): **đổi mật khẩu thì thu hồi MỌI phiên**, cấp phiên mới cho máy đang dùng; phải nhập
   mật khẩu hiện tại; `UPDATE users … WHERE password_hash = <hash cũ>` để 2 request đổi cùng lúc không đè nhau.
-- Chống dò mật khẩu: rate limit, thông báo lỗi chung chung ("sai email hoặc mật khẩu").
+  (✅ bước 5a, kèm `session_version` và `email_outbox`, xem §6.18.)
+- **Bước 4 chống dò mật khẩu** (✅ xong, §6.19) — người dùng chọn (2026-12-10): bảng ghi mọi lần thử (`auth_attempts`: tài khoản, email,
+  IP, loại login/đổi mật khẩu, đúng/sai, thời điểm), đăng nhập và đổi mật khẩu **dùng chung bộ đếm**. Đếm theo cặp
+  (tài khoản + IP): sai 5 lần / 15 phút → bắt chờ tăng dần; sai 10 lần → khóa tạm 15 phút **chỉ với IP đó**. Theo IP:
+  sai trên quá nhiều tài khoản → chặn IP (credential stuffing). Theo tài khoản: tổng sai từ mọi IP vượt ngưỡng → log báo
+  động + thư cảnh báo qua `email_outbox`. **Không khóa cứng** cả tài khoản. Đăng nhập đúng xóa bộ đếm của cặp đó.
+  Bẫy: IP thật nằm sau proxy (`X-Forwarded-For` giả được) — chỉ tin header này khi biết chắc có proxy phía trước.
 - Có thể chuyển giới hạn đơn sang cách B (cột đếm trong `users`).
 
 ### Phase 6–9
