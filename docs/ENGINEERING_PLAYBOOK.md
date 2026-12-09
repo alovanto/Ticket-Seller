@@ -44,6 +44,13 @@
 > | **Code chính** | Migration 004 (`payments`, `tickets`); `PaymentGateway` + cổng giả; `POST /api/orders/:id/pay` (luồng 3 bước, 201/200/202/402/409/422); `GET /api/tickets`; 61 test mới (163 test) |
 > | Chuyển giao AI (tạm) | §1.4 cách đặt câu hỏi kiểu kiến trúc hệ thống; §6.13 thanh toán; bất biến 9–11 trong `AGENTS.md` |
 >
+> **Nhật ký ngày 2026-12-08 → 09**: Phase 4 worker nền
+>
+> | Loại | Nội dung |
+> | --- | --- |
+> | **Code chính** | Nhả vé đơn quá hạn (`services/expiry.ts`); tiến trình `npm run worker` (`worker.ts`, `worker-loop.ts`); cổng giả thành tiến trình HTTP riêng (`npm run fake-gateway`, adapter `HttpGateway`); `PaymentGateway.retrieve/cancel`; migration 005; đối soát (`services/reconciliation.ts`); 213 test |
+> | Chuyển giao AI (tạm) | §6.14 đối soát; §9 bài học 15–16; bất biến 12 trong `AGENTS.md` |
+>
 > Hash của các commit: **xem `git log`**. Tài liệu không ghi "đã/chưa commit" nữa vì chữ đó dễ cũ.
 > Xóa các file tạm **không** ảnh hưởng gì tới code.
 
@@ -57,7 +64,7 @@
 > **Đọc theo thứ tự:** §1 → §2 → §3 bắt buộc trước khi sửa bất cứ thứ gì.
 > §6 (các tình huống khó) là phần quan trọng nhất về tư duy.
 >
-> Cập nhật lần cuối: 2026-12-02 (hết phase 2 + giới hạn đơn đang giữ mỗi người).
+> Cập nhật lần cuối: 2026-12-09 (hết phase 4: worker nhả vé + đối soát thanh toán).
 
 ---
 
@@ -112,7 +119,10 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Request ID + schema cho response, 93 test | ✅ xong |
 | Chặn mua vé sự kiện đã diễn ra (`409 EVENT_ALREADY_STARTED`), seed ngày tương đối, 102 test | ✅ xong |
 | Phase 3: thanh toán giả lập (luồng 3 bước, `payments`), xuất vé, `GET /api/tickets`, 163 test | ✅ xong |
-| Phase 4 trở đi | Chưa làm (xem §10) |
+| Phase 4 bước 1: `releaseExpiredHolds` nhả vé đơn quá hạn theo lô (`FOR UPDATE SKIP LOCKED`), 173 test | ✅ xong |
+| Phase 4 bước 2: tiến trình worker riêng `npm run worker` (`WORKER_INTERVAL_MS`, mặc định 5000), tắt êm khi nhận SIGINT/SIGTERM | ✅ xong |
+| Phase 4 bước 3: đối soát payment kẹt `processing` (`retrieve` + `cancel`, migration 005, cổng giả thành tiến trình HTTP riêng), 213 test | ✅ xong. **Phase 4 xong.** Hoàn tiền tự động để phase 10 (người dùng chọn, xem `Design.md` §12) |
+| Phase 5 trở đi | Chưa làm (xem §10) |
 
 ### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
 Người dùng (quyết định ngày 2026-12-07): câu hỏi vụn về chi tiết code/DB **chậm và không còn phù hợp**.
@@ -245,16 +255,25 @@ paper), nói ở mức "thường làm", không bịa con số.
  │ services/*.ts luật nghiệp vụ + transaction, KHÔNG biết gì về HTTP  │
  │      ▼        ném AppError(status, CODE, message)                  │
  │      ├──────► payments/gateway.ts: interface PaymentGateway        │
- │      │          └ fake-gateway.ts: adapter giả lập (phase 10: thật) │
- │      │          gọi NGOÀI transaction (gọi mạng mất vài giây)       │
+ │      │          └ http-gateway.ts: adapter HTTP ──────────────┐     │
+ │      │          gọi NGOÀI transaction (gọi mạng mất vài giây) │     │
  │ db.ts         pool (10 kết nối), withTransaction, chuyển kiểu số   │
  │ app.ts        setErrorHandler: mọi lỗi → { error: { code, message } } │
- └────────────────────────────────┬──────────────────────────────────┘
-                                  │ SQL có tham số, user DB "app"
-                                  ▼
-                 PostgreSQL 16 (Docker, cổng 127.0.0.1:5432)
-                 constraint = lớp bảo vệ cuối cùng
+ └────────────────────────────────┬────────────────────────────┼─────┘
+                                  │ SQL có tham số, user "app" │ HTTP
+                                  ▼                            ▼
+                 PostgreSQL 16 (Docker, 127.0.0.1:5432)   Cổng giả (npm run fake-gateway,
+                 constraint = lớp bảo vệ cuối cùng         127.0.0.1:4010): FakeGateway + sổ
+                                  ▲                            ▲   trong bộ nhớ
+                                  │ SQL, user "app"            │ HTTP: retrieve / cancel
+ ┌────────────── Worker nền (npm run worker, tiến trình riêng) ┴─────┐
+ │ vòng ① services/expiry.ts          nhả vé đơn quá hạn             │
+ │ vòng ② services/reconciliation.ts  đối soát payment 'processing'  │
+ └───────────────────────────────────────────────────────────────────┘
 ```
+API và worker **không gọi nhau**: gặp nhau ở Postgres (khóa + câu ghi có điều kiện) và ở cổng thanh toán
+(cùng một sổ, cùng một khóa `u<user>:<mã>`). Test thì truyền thẳng `FakeGateway` vào `buildApp()`
+và `reconcileStuckPayments()`: cùng tiến trình nên cùng một sổ, không cần HTTP.
 
 ### 4.2 Cấu trúc thư mục
 ```
@@ -277,7 +296,12 @@ api/src/
   services/orders.ts       nghiệp vụ giữ chỗ
   services/payments.ts     thanh toán 3 bước
   services/tickets.ts      sinh mã vé, đọc vé
+  services/expiry.ts       nhả vé đơn quá hạn theo lô (worker gọi)
+  services/reconciliation.ts  đối soát payment kẹt 'processing' (worker gọi)
+  worker.ts / worker-loop.ts  tiến trình worker nền (npm run worker) / vòng lặp test được
+  fake-gateway.ts          tiến trình cổng giả (npm run fake-gateway), KHÔNG import config.ts
   payments/                PaymentGateway (hợp đồng) + adapter; index.ts chọn adapter theo config
+                           fake-gateway.ts (sổ giả), fake-gateway-server.ts (HTTP), http-gateway.ts (adapter)
   schemas/                 schema vào/ra dùng chung (common, orders, payments)
   idempotency.ts           đọc header Idempotency-Key (dùng chung mọi thao tác ghi)
 api/scripts/               db:migrate / db:seed / db:reset (dùng user admin)
@@ -311,8 +335,8 @@ orders (user_id, status: held|paid|expired|cancelled, total, idempotency_key, re
   Chưa làm vì phase 2 chưa có thanh toán, không cần. **Phase 3 phải quyết** (hỏi người dùng):
   thêm `pending` bằng migration mới, hay điều chỉnh đặc tả và ghi vào `Design.md` §12.
 - `sold_qty` = vé **đã bị lấy** (gồm cả đang giữ lẫn đã bán).
-- **Bất biến** (test kiểm tra sau mỗi test): `sold_qty` = tổng `qty` trong `order_items`.
-  *Phase 4 sẽ đổi thành: chỉ tính các đơn `held` và `paid`.*
+- **Bất biến** (test kiểm tra sau mỗi test): `sold_qty` = tổng `qty` trong `order_items`
+  của các đơn `held` và `paid` (từ phase 4: đơn `expired` đã trả vé về kho).
 - Hai user DB: admin `ticket` (chủ bảng, chỉ script dùng) và `app` (API dùng, quyền tối thiểu).
 
 ---
@@ -355,7 +379,7 @@ throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, khôn
 | 400 | Đầu vào sai | `VALIDATION_ERROR`, `TOO_MANY_TICKETS`, `MIXED_EVENTS`, `INVALID_HOST` |
 | 401 | Chưa xác định được là ai | `UNAUTHENTICATED` |
 | 403 | Biết là ai/từ đâu nhưng không được phép | `ORIGIN_NOT_ALLOWED`, `CROSS_SITE_REQUEST_BLOCKED` |
-| 402 | Thanh toán bị từ chối | `CARD_DECLINED`, `INSUFFICIENT_FUNDS`, `PAYMENT_METHOD_INVALID` |
+| 402 | Thanh toán bị từ chối | `CARD_DECLINED`, `INSUFFICIENT_FUNDS`, `PAYMENT_METHOD_INVALID`, `PAYMENT_CANCELED` (worker đã hủy lần thanh toán kẹt) |
 | 404 | Không có, **hoặc có nhưng không được biết** | `ORDER_NOT_FOUND` (đơn người khác), `TICKET_TYPE_NOT_FOUND` (sự kiện nháp) |
 | 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`, `ORDER_ALREADY_PAID`, `ORDER_EXPIRED`, `PAYMENT_IN_PROGRESS` |
 | 415 | Body không phải JSON | `UNSUPPORTED_MEDIA_TYPE` |
@@ -657,6 +681,56 @@ Hệ quả cho phase 4: worker **không được** nhả vé của đơn đang c
 **Ports & Adapters:** service chỉ biết `PaymentGateway`. Thêm cổng thật = thêm adapter + một nhánh trong
 `payments/index.ts`. Adapter phải phân biệt "thất bại" với "không biết", và gửi `idempotencyKey` sang cổng.
 
+### 6.14 Đối soát payment kẹt `processing` (phase 4)
+**Bối cảnh:** payment `processing` = server **không biết** tiền đã bị trừ chưa (mất câu trả lời, server sập
+giữa chừng). Khách bấm lại cùng mã thì tự chữa (§6.13), nhưng khách có thể đã bỏ đi. Từ DB không phân biệt
+được "chưa trừ" với "đã trừ": phải **hỏi bên giữ tiền**.
+
+**Cách ngây thơ:** worker `retrieve(key)`; cổng nói "chưa từng nhận" → ghi `failed`.
+
+**Vì sao sai (dòng thời gian):**
+```
+t1  Worker: retrieve(u7:abc) → not_found          (lúc này đúng là chưa có gì)
+t2  Khách bấm lại CÙNG mã → API: charge(u7:abc) → cổng TRỪ TIỀN
+t3  Worker: UPDATE payments SET status='failed'   → tiền mất, payment failed, không có vé
+```
+"Chưa từng nhận" chỉ đúng **tại lúc hỏi**. Đây là "đọc → kiểm tra → ghi" xuyên qua hai hệ thống; khóa DB
+của mình không chặn được lệnh charge đi thẳng tới cổng.
+
+**Giải pháp:** gặp `not_found` thì gọi **`cancel(key)`**: cổng làm "kiểm tra + chốt" **nguyên tử ở phía nó**
+(chưa trừ thì hủy, mọi charge sau bằng khóa đó bị từ chối `payment_canceled`). Chỉ một trong hai thắng:
+charge tới trước → `cancel` trả `succeeded`; cancel tới trước → charge muộn nhận `failed`.
+Bài học chung: **khi kết luận "không có" dựa trên hệ thống khác, phải đóng cửa ở chính hệ thống đó.**
+
+**Luồng (`services/reconciliation.ts`):**
+```
+① Nhận việc: MỘT câu UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED), tự COMMIT
+   check_attempts + 1, next_check_at = now() + 30s × 2^(lần trước) (tối đa 1 giờ)
+   Lần đầu chỉ nhận payment cũ hơn RECONCILE_GRACE_MS (≥ 3 × timeout gọi cổng)
+② NGOÀI transaction: retrieve → not_found thì cancel
+③ succeeded / failed → recordGatewayResult (CHUNG với API) | processing / lỗi mạng → để nguyên, chờ lịch
+```
+- **Không giữ khóa khi gọi cổng**: `next_check_at` vừa là "giấy nhận việc", vừa là lịch hỏi lại, vừa là chỗ
+  worker khác tiếp quản nếu worker này chết. Nhận trùng (lượt chạy quá lâu) vẫn đúng: `retrieve` chỉ đọc,
+  `cancel` lặp lại cùng kết quả, mọi câu ghi có điều kiện `'processing'`.
+- **Một hàm ghi kết quả** (`recordGatewayResult`) cho cả API và worker: luật "succeeded ⇒ đơn paid + vé"
+  không bị chép hai nơi.
+- Hỏi ≥ 10 lần chưa ra → `stuck` (log `error`). Tiền đã trừ mà đơn không còn `held` → `RefundRequiredError`,
+  payment giữ `processing` (vẫn tính là "có thể đã trừ"), log `error` "CẦN HOÀN TIỀN". Chưa hoàn tiền tự động.
+- Adapter HTTP: lỗi mạng, hết giờ, 5xx, **trả lời không hiểu được** → "không biết"; 4xx → lỗi lập trình.
+  `not_found` đi bằng **200 + `{status:"not_found"}`**, không dùng HTTP 404 (404 cũng là "sai đường dẫn").
+
+**Vì sao cổng giả phải là tiến trình riêng:** sổ của `FakeGateway` nằm trong bộ nhớ. API và worker là hai
+tiến trình: mỗi bên tự tạo cổng giả thì worker thấy **sổ trống** → `not_found` → hủy/ghi failed cho payment
+mà API đã trừ tiền. Test không lộ lỗi này (một tiến trình, một sổ).
+
+**Bằng chứng:** `test/reconciliation.test.ts` (14 test), `test/http-gateway.test.ts` (9), thêm 10 test
+`retrieve/cancel` trong `test/fake-gateway.test.ts`. Phá thử (đều đỏ, đã khôi phục):
+- Tin `not_found` thay vì `cancel` → "đã trừ tiền nhưng payment failed" (3/3 lần).
+- Bỏ khoảng chờ an toàn → test "payment còn mới" đỏ.
+- Bỏ `FOR UPDATE SKIP LOCKED` khi nhận việc → 5 worker nhận 20 lần cho 15 payment (3/3 lần).
+- Chèn `await` giữa kiểm tra và ghi sổ trong `FakeGateway.cancel` → trừ tiền mà kết quả là hủy.
+
 ---
 
 ## 7. Bộ câu hỏi tự kiểm tra (checklist)
@@ -750,6 +824,8 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 | 12 | Tài liệu tự mâu thuẫn: cấm đọc `.env` nhưng bắt quét mật khẩu thật; ghi "chưa commit" khi đã commit | Luật nào cần dữ liệu bí mật thì làm thành **script**. Không ghi trạng thái commit vào tài liệu, xem `git log` |
 | 13 | Luồng thanh toán quên "kiểm tra lại mã sau khi lấy khóa" dù luồng giữ chỗ đã làm | Bài học về race lặp lại ở mọi luồng ghi có khóa. Test song song phải chạy **ép nhiều lần**; một lần xanh chưa đủ |
 | 14 | Suýt commit nửa vời vì `return null` trong `withTransaction` vẫn COMMIT | Mọi lệnh ghi đặt **sau** các điểm "bỏ cuộc", hoặc ném lỗi để ROLLBACK |
+| 15 | Cổng giả lưu sổ trong bộ nhớ, nhưng API và worker là **hai tiến trình** → worker sẽ thấy sổ trống | Thứ gì đóng vai "hệ thống bên ngoài" phải nằm ngoài các tiến trình của mình. Test một tiến trình không lộ được lỗi kiểu này: phải nghĩ về **cách chạy thật** |
+| 16 | Kế hoạch đầu tiên định tin `not_found` của cổng sau một khoảng chờ | "Không có" chỉ đúng lúc hỏi. Muốn chốt "không có" trên hệ thống khác thì phải đóng cửa (`cancel`) ở chính hệ thống đó |
 
 ---
 
@@ -768,7 +844,13 @@ kết quả mong đợi** (xem §9 lỗi số 1).
 Xem §6.13. Quyết định: không có `pending` ở `orders`; bảng `payments` giữ trạng thái `processing`;
 202 khi chưa biết kết quả; 402 khi bị từ chối; token kiểu Stripe; mã vé 128 bit base64url.
 
-### Phase 4: worker nhả vé hết hạn
+### Đã xong: Phase 4 worker nhả vé + đối soát
+Xem §6.14 và `Design.md` §12 (phase 4). Ghi chú lúc lập kế hoạch giữ lại bên dưới để thấy cách suy nghĩ.
+Còn mở (không bắt buộc): tự thử lại khi gặp `40P01`/`40001`; `statement_timeout`/`lock_timeout` cho kết nối
+(nhất là worker); chỉ số "đơn quá hạn lâu nhất chưa được nhả" và "payment processing lâu nhất" để cảnh báo (phase 8).
+Hoàn tiền tự động (`refund()`, trạng thái `refunded`): **phase 10**, khi có cổng thật.
+
+#### (Kế hoạch ban đầu) Phase 4: worker nhả vé hết hạn
 - Chọn đơn: `SELECT id FROM orders WHERE status='held' AND expires_at <= now() ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`
   (nhiều worker không lấy trùng việc; dùng index một phần đã có).
 - `UPDATE orders SET status='expired' WHERE id = ANY($1) AND status='held'` rồi trả `sold_qty`:
@@ -813,6 +895,8 @@ docker ps                               # kiểm tra đang chạy
 
 # trong thư mục api/
 npm run dev                             # chạy API, tự khởi động lại khi sửa
+npm run fake-gateway                    # cổng thanh toán giả, tiến trình riêng (127.0.0.1:4010)
+npm run worker                          # worker nền: nhả vé + đối soát (Ctrl+C tắt êm)
 npm run check                           # MỌI bước kiểm tra: Postgres, typecheck, test, bí mật, git status
 npm run check:secrets                   # chỉ quét mật khẩu thật trong thay đổi (OK / FOUND)
 npm run typecheck                       # kiểm tra kiểu

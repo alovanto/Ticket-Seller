@@ -32,12 +32,24 @@ npm run dev
 
 Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
 
+Muốn thử **thanh toán** và **việc nền**, mở thêm 2 cửa sổ terminal (cũng trong thư mục `api/`):
+
+```bash
+npm run fake-gateway   # cổng thanh toán giả (đóng vai VNPay/Stripe), nghe 127.0.0.1:4010
+npm run worker         # worker nền: nhả vé đơn quá hạn + đối soát payment kẹt
+```
+
+Không chạy `fake-gateway` thì API vẫn chạy, nhưng mọi lần thanh toán sẽ nhận **202** (không liên lạc được
+cổng = chưa biết kết quả), y như khi cổng thật bị sự cố.
+
 ## Các lệnh (chạy trong thư mục `api/`)
 
 | Lệnh | Làm gì |
 | --- | --- |
 | `npm run dev` | Chạy API, tự khởi động lại khi lưu file |
 | `npm start` | Chạy API một lần |
+| `npm run fake-gateway` | Chạy cổng thanh toán giả thành một tiến trình riêng (mặc định `127.0.0.1:4010`). API và worker gọi tới qua HTTP nên cùng thấy **một** sổ giao dịch. Tắt đi là mất sổ (cổng thật thì không). Từ chối chạy khi `NODE_ENV=production` |
+| `npm run worker` | Chạy worker nền, 2 việc: **nhả vé** đơn giữ chỗ quá hạn (mỗi `WORKER_INTERVAL_MS`, mặc định 5 giây) và **đối soát** payment kẹt `processing` (mỗi `RECONCILE_INTERVAL_MS`, mặc định 10 giây). Log in ra terminal dạng JSON một dòng. `Ctrl+C` để tắt êm |
 | `npm run check` | **Mọi bước kiểm tra trong một lệnh**: Postgres có chạy không → typecheck → toàn bộ test → quét bí mật → `git status`. Chạy trước khi commit |
 | `npm run check:secrets` | Tìm mật khẩu thật (lấy từ `.env`) trong thay đổi sắp commit. Chỉ in OK / FOUND, không in giá trị |
 | `npm run typecheck` | Kiểm tra lỗi kiểu TypeScript |
@@ -74,6 +86,8 @@ Cổng giả (`PAYMENT_PROVIDER=fake`) có các token thử:
 | `pm_network_error` | Mất kết nối trước khi tới ngân hàng → **202** (chưa rõ kết quả, chưa trừ tiền) |
 | `pm_timeout_after_charge` | Ngân hàng đã trừ tiền nhưng mất câu trả lời → **202**; gửi lại **cùng** `Idempotency-Key` → **200**, đơn `paid`, không trừ lần 2 |
 
+Gửi lại cùng mã sau khi worker đã hủy lần thanh toán đó (xem bên dưới) → **402** `PAYMENT_CANCELED`.
+
 | Mã | Ý nghĩa |
 | --- | --- |
 | 201 / 200 | Đã thanh toán (200 = gửi lại cùng mã, trả đúng kết quả cũ) |
@@ -81,6 +95,20 @@ Cổng giả (`PAYMENT_PROVIDER=fake`) có các token thử:
 | 402 | Bị từ chối. Đơn vẫn giữ chỗ tới hết hạn |
 | 409 | `ORDER_ALREADY_PAID`, `ORDER_EXPIRED`, `PAYMENT_IN_PROGRESS` |
 | 422 | Dùng lại `Idempotency-Key` cho yêu cầu khác |
+
+### Khi nhận 202 mà khách không quay lại: worker đối soát
+
+Payment kẹt `processing` quá `RECONCILE_GRACE_MS` (mặc định 2 phút) thì worker tự **hỏi lại cổng** bằng đúng khóa đã dùng:
+
+| Cổng trả lời | Worker làm gì |
+| --- | --- |
+| Đã trừ tiền | Payment `succeeded`, đơn `paid`, xuất vé (cùng hàm với API) |
+| Từ chối | Payment `failed` |
+| Chưa từng nhận | **Hủy khóa đó ở cổng** (từ giờ không ai trừ tiền bằng khóa này được nữa), payment `failed` (`PAYMENT_CANCELED`). Khách thanh toán lại bằng mã mới; đơn quá hạn thì worker nhả vé |
+| Không trả lời / đang xử lý | Để nguyên, hỏi lại sau 30 giây, rồi 1, 2, 4… phút (tối đa 1 giờ). Hỏi 10 lần vẫn không ra: log `error` để người kiểm tra |
+
+Cổng đã trừ tiền mà đơn không còn giữ chỗ: worker log `error` **"CẦN HOÀN TIỀN"**. Chưa có hoàn tiền
+tự động (để dành tới khi có cổng thật).
 
 ## Định dạng chung của response
 

@@ -31,11 +31,34 @@ export type PaymentView = {
   completed_at: Date | null;
 };
 
-type PaymentRow = PaymentView & {
+export type PaymentRow = PaymentView & {
   order_id: number;
   idempotency_key: string;
   request_hash: string;
 };
+
+// Cổng ĐÃ trừ tiền nhưng đơn không còn 'held' -> không giao vé được, phải hoàn tiền.
+// Chưa có luồng hoàn tiền tự động (để phase 10, khi có cổng thật — xem Design.md §12): payment được
+// giữ 'processing' và lỗi này phải tới tay NGƯỜI vận hành, tuyệt đối không im lặng.
+export class RefundRequiredError extends Error {
+  readonly paymentId: number;
+  readonly orderId: number;
+  constructor(paymentId: number, orderId: number) {
+    super(
+      `CẦN HOÀN TIỀN: payment ${paymentId} đã được cổng xác nhận nhưng đơn ${orderId} không còn ở trạng thái held`,
+    );
+    this.name = "RefundRequiredError";
+    this.paymentId = paymentId;
+    this.orderId = orderId;
+  }
+}
+
+// Khóa gửi sang cổng: phải duy nhất TOÀN HỆ THỐNG (cổng không biết user của mình là ai)
+// và GIỮ NGUYÊN khi thử lại -> ghép user + mã của client (mã client là UUID ngẫu nhiên).
+// API (khi trừ tiền) và worker (khi hỏi lại) PHẢI dùng chung hàm này: lệch một ký tự là hỏi nhầm khóa.
+export function gatewayKey(userId: number, idempotencyKey: string): string {
+  return `u${userId}:${idempotencyKey}`;
+}
 
 export type PayOutcome = {
   // succeeded: đã trả xong, có vé | processing: chưa biết kết quả, hỏi lại sau bằng cùng mã
@@ -63,6 +86,8 @@ const FAILURE_MESSAGES: Record<string, string> = {
   card_declined: "Thẻ bị ngân hàng từ chối. Hãy thử thẻ khác.",
   insufficient_funds: "Tài khoản không đủ tiền.",
   payment_method_invalid: "Phương thức thanh toán không hợp lệ.",
+  // Worker đối soát đã "đóng cửa" lần thanh toán quá lâu không có kết quả (tiền chưa bị trừ)
+  payment_canceled: "Lần thanh toán này đã bị hủy vì quá lâu không có kết quả, tiền chưa bị trừ. Hãy thanh toán lại.",
 };
 
 export async function payOrder(input: PayInput): Promise<PayOutcome> {
@@ -185,9 +210,7 @@ async function chargeAndFinalize(input: PayInput, payment: PaymentRow, replayed:
   let result: ChargeResult;
   try {
     result = await input.gateway.charge({
-      // Khóa gửi sang cổng: phải duy nhất TOÀN HỆ THỐNG (cổng không biết user của mình là ai)
-      // và GIỮ NGUYÊN khi thử lại -> ghép user + mã của client (mã client là UUID ngẫu nhiên).
-      idempotencyKey: `u${input.userId}:${payment.idempotency_key}`,
+      idempotencyKey: gatewayKey(input.userId, payment.idempotency_key),
       amount: payment.amount,
       currency: payment.currency,
       paymentMethod: input.paymentMethod,
@@ -202,6 +225,25 @@ async function chargeAndFinalize(input: PayInput, payment: PaymentRow, replayed:
     throw err; // lỗi lập trình (GatewayRequestError...) -> 500, payment vẫn 'processing' để điều tra
   }
 
+  const final = await recordGatewayResult(payment, result);
+  // 'replayed' giữ theo request NÀY (người tạo payment vẫn nhận 201), không phụ thuộc
+  // request nào chạy nhanh hơn và ghi kết quả vào DB trước.
+  if (final.status === "succeeded") return buildOutcome(input, final, "succeeded", replayed);
+  throw paymentFailedError(final.failure_code);
+}
+
+// ---------------------------------------------------------------------------
+// Bước 3 — GHI KẾT QUẢ CUỐI CÙNG của cổng vào DB. Dùng chung cho API (vừa gọi cổng xong)
+// và worker đối soát (vừa hỏi lại cổng xong): một chỗ duy nhất quyết định "succeeded thì ghi những gì".
+//
+// An toàn khi nhiều bên cùng ghi một payment (khách bấm lại + worker cùng lúc): mọi câu ghi đều có điều kiện
+// 'processing' / 'held' -> bên tới sau cập nhật 0 dòng và chỉ đọc lại kết quả bên kia đã ghi.
+// Trả về payment SAU KHI ghi (succeeded hoặc failed). Ném RefundRequiredError nếu tiền đã trừ mà không giao vé được.
+// ---------------------------------------------------------------------------
+export async function recordGatewayResult(
+  payment: { id: number; order_id: number },
+  result: ChargeResult,
+): Promise<PaymentRow> {
   if (result.status === "failed") {
     const { rows } = await pool.query<PaymentRow>(
       `UPDATE payments
@@ -210,10 +252,8 @@ async function chargeAndFinalize(input: PayInput, payment: PaymentRow, replayed:
        RETURNING ${PAYMENT_COLUMNS}`,
       [payment.id, result.failureCode, result.providerRef],
     );
-    // 0 dòng = request khác (cùng mã) đã ghi kết quả trước -> dùng kết quả đã lưu
-    const final = rows[0] ?? (await reloadPayment(payment.id));
-    if (final.status === "succeeded") return buildOutcome(input, final, "succeeded", replayed);
-    throw paymentFailedError(final.failure_code);
+    // 0 dòng = bên khác (cùng mã, hoặc worker) đã ghi kết quả trước -> dùng kết quả đã lưu
+    return rows[0] ?? (await reloadPayment(payment.id));
   }
 
   const finalized = await withTransaction(async (client) => {
@@ -246,17 +286,13 @@ async function chargeAndFinalize(input: PayInput, payment: PaymentRow, replayed:
     return updated;
   });
 
-  if (finalized) return buildOutcome(input, finalized, "succeeded", replayed);
+  if (finalized) return finalized;
 
-  // 'replayed' giữ theo request NÀY (người tạo payment vẫn nhận 201), không phụ thuộc
-  // request nào chạy nhanh hơn và ghi kết quả vào DB trước.
   const current = await reloadPayment(payment.id);
-  if (current.status === "succeeded") return buildOutcome(input, current, "succeeded", replayed);
-  // Cổng ĐÃ trừ tiền nhưng đơn không còn 'held' (vd bị hủy) -> phải hoàn tiền. Chưa có luồng hoàn
-  // tiền (phase 4/10): để payment 'processing' và báo lỗi để đội vận hành xử lý, tuyệt đối không im lặng.
-  throw new Error(
-    `CẦN HOÀN TIỀN: payment ${payment.id} đã được cổng xác nhận nhưng đơn ${payment.order_id} không còn ở trạng thái held`,
-  );
+  if (current.status === "succeeded") return current;
+  // Cổng ĐÃ trừ tiền nhưng đơn không còn 'held' (vd bị hủy) -> phải hoàn tiền. Để payment 'processing'
+  // (vẫn được tính là "có thể đã trừ tiền") và báo lỗi để đội vận hành xử lý, tuyệt đối không im lặng.
+  throw new RefundRequiredError(payment.id, payment.order_id);
 }
 
 // ---------------------------------------------------------------------------

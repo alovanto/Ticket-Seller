@@ -32,6 +32,12 @@ class SpyGateway implements PaymentGateway {
     if (this.duringCharge) await this.duringCharge();
     return this.inner.charge(request);
   }
+  retrieve(key: string) {
+    return this.inner.retrieve(key);
+  }
+  cancel(key: string) {
+    return this.inner.cancel(key);
+  }
 }
 
 let app: FastifyInstance;

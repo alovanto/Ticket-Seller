@@ -77,6 +77,10 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 11. **Không bao giờ trừ tiền 2 lần**: số khoản cổng đã trừ ≤ số payment `succeeded` + `processing`.
     Lỗi "không biết kết quả" (timeout) **không bao giờ** được coi là thất bại.
     Test kiểm tra (9)(10)(11) sau mỗi test thanh toán.
+12. **Đối soát chỉ kết luận theo lời cổng thanh toán**: payment `processing` chỉ thành `failed` khi cổng nói
+    `failed`. Cổng nói "chưa từng nhận" thì phải **`cancel(key)` ở cổng** trước, không tự ghi `failed`.
+    Không giữ khóa DB trong lúc gọi cổng. Ghi kết quả **chỉ** qua `recordGatewayResult` (chung với API).
+    Khóa gửi cổng **chỉ** tạo bằng `gatewayKey()`.
 
 ## Sửa file nào thì đọc mục nào (bắt buộc)
 | Sửa | Bắt buộc đọc trong playbook |
@@ -87,6 +91,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/security.ts` | §6.8 |
 | `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
 | `api/src/services/expiry.ts` (worker nhả vé) | §6.3, §6.13, §7.2, §10 Phase 4 |
+| `api/src/services/reconciliation.ts`, `api/src/worker.ts` | §6.13, §6.14, §7.2 |
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
@@ -164,6 +169,9 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/payments/` | Hợp đồng `PaymentGateway` + các adapter (hiện: cổng giả) |
 | `api/src/services/tickets.ts` | Sinh mã vé, đọc vé của user |
 | `api/src/services/expiry.ts` | Nhả vé đơn quá hạn theo lô (`FOR UPDATE SKIP LOCKED`), worker phase 4 gọi |
+| `api/src/services/reconciliation.ts` | Đối soát payment kẹt `processing`: nhận việc (lease) → `retrieve`/`cancel` → ghi kết quả |
+| `api/src/worker.ts` | Tiến trình worker nền (`npm run worker`): 2 vòng lặp, nhả vé + đối soát |
+| `api/src/fake-gateway.ts` | Tiến trình cổng thanh toán giả (`npm run fake-gateway`), API và worker gọi qua HTTP |
 | `api/src/schemas/` | Schema vào/ra dùng chung (DTO) |
 | `db/migrations/` | Cấu trúc DB (chỉ thêm file mới) |
 | `api/test/` | Test, chạy trên DB `ticket_seller_test` |

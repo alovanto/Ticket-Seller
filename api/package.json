@@ -10,6 +10,7 @@
     "dev": "node --env-file-if-exists=../.env --watch src/index.ts",
     "start": "node --env-file-if-exists=../.env src/index.ts",
     "worker": "node --env-file-if-exists=../.env src/worker.ts",
+    "fake-gateway": "node --env-file-if-exists=../.env src/fake-gateway.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file-if-exists=../.env --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "check": "node --env-file-if-exists=../.env scripts/check.ts",

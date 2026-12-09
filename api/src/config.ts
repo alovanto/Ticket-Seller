@@ -21,17 +21,6 @@ function optionalInt(name: string, fallback: number): number {
   return n;
 }
 
-// Số nguyên >= 0 (cho phép 0, vd độ trễ giả lập)
-function optionalNonNegativeInt(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (raw === undefined || raw === "") return fallback;
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 0) {
-    throw new Error(`Biến môi trường ${name} phải là số nguyên >= 0, đang là "${raw}".`);
-  }
-  return n;
-}
-
 // Chỉ nhận một trong các giá trị cho phép (gõ sai -> dừng ngay, không chạy với cấu hình lạ)
 function oneOf<T extends string>(name: string, allowed: readonly T[], fallback: T): T {
   const raw = process.env[name];
@@ -40,6 +29,22 @@ function oneOf<T extends string>(name: string, allowed: readonly T[], fallback: 
     throw new Error(`Biến môi trường ${name} phải là một trong: ${allowed.join(", ")}; đang là "${raw}".`);
   }
   return raw as T;
+}
+
+// Địa chỉ http(s) hợp lệ (sai -> dừng ngay lúc khởi động, không đợi tới lần thanh toán đầu tiên)
+function optionalHttpUrl(name: string, fallback: string): string {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`Biến môi trường ${name} không phải địa chỉ URL hợp lệ: "${raw}".`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`Biến môi trường ${name} phải bắt đầu bằng http:// hoặc https://, đang là "${raw}".`);
+  }
+  return raw;
 }
 
 // Mật khẩu: bắt buộc, đủ dài, và KHÔNG phải giá trị mẫu copy từ .env.example
@@ -77,6 +82,17 @@ function lowercaseList(name: string, fallback: string[]): string[] {
 
 const serverPort = optionalInt("PORT", 3000);
 
+// Thanh toán và đối soát: đọc riêng để kiểm tra quan hệ giữa hai giá trị (bên dưới)
+const gatewayTimeoutMs = optionalInt("PAYMENT_GATEWAY_TIMEOUT_MS", 10_000);
+const reconcileGraceMs = optionalInt("RECONCILE_GRACE_MS", 120_000);
+// Worker chỉ đụng tới payment 'processing' đã cũ hơn graceMs. Khoảng này phải dài hơn HẲN thời gian
+// API chờ cổng trả lời, để không "đóng cửa" một lần thanh toán đang diễn ra bình thường.
+if (reconcileGraceMs < 3 * gatewayTimeoutMs) {
+  throw new Error(
+    `RECONCILE_GRACE_MS (${reconcileGraceMs}) phải ít nhất gấp 3 lần PAYMENT_GATEWAY_TIMEOUT_MS (${gatewayTimeoutMs}).`,
+  );
+}
+
 export const config = {
   server: {
     host: process.env.HOST || "127.0.0.1", // chỉ nghe trên máy mình
@@ -103,14 +119,23 @@ export const config = {
     provider: oneOf("PAYMENT_PROVIDER", ["fake"] as const, "fake"),
     // Đơn vị tiền của toàn hệ thống (ISO 4217). Giá trong DB hiện tính bằng đồng.
     currency: "VND",
-    // Cổng giả: thời gian "ngân hàng xử lý" (ms), để chạy thử thấy giống thật
-    fakeLatencyMs: optionalNonNegativeInt("FAKE_PAYMENT_LATENCY_MS", 300),
+    // Địa chỉ cổng giả (tiến trình riêng: npm run fake-gateway). API và worker cùng gọi tới đây.
+    fakeGatewayUrl: optionalHttpUrl("FAKE_GATEWAY_URL", "http://127.0.0.1:4010"),
+    // Chờ cổng trả lời tối đa bao lâu (ms). Quá -> "không biết kết quả" (202), không treo request mãi.
+    gatewayTimeoutMs,
   },
   // Worker nền (npm run worker) — phase 4
   worker: {
     // Bao lâu quét đơn quá hạn một lần (ms). Chỉ quyết định vé QUAY LẠI KHO chậm tối đa bao lâu,
     // không ảnh hưởng tính đúng: thanh toán tự so expires_at, không chờ worker.
     intervalMs: optionalInt("WORKER_INTERVAL_MS", 5000),
+  },
+  // Đối soát payment kẹt 'processing' (worker nền, phase 4)
+  reconciliation: {
+    // Bao lâu quét một lần (ms)
+    intervalMs: optionalInt("RECONCILE_INTERVAL_MS", 10_000),
+    // Payment phải cũ hơn bấy nhiêu (ms) mới bị đối soát: chừa thời gian cho lần thanh toán đang diễn ra
+    graceMs: reconcileGraceMs,
   },
   // API kết nối bằng user "app" quyền tối thiểu — KHÔNG cần mật khẩu admin
   db: {

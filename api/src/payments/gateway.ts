@@ -34,10 +34,36 @@ export type ChargeResult =
       failureCode: string;
     };
 
+// Kết quả khi HỎI LẠI cổng về một khóa (phase 4, worker đối soát)
+export type LookupResult =
+  | ChargeResult
+  // Cổng đã nhận yêu cầu nhưng ngân hàng chưa trả lời xong -> chưa biết, hỏi lại sau
+  | { status: "processing" }
+  // Cổng CHƯA TỪNG nhận yêu cầu nào mang khóa này (tới thời điểm hỏi)
+  | { status: "not_found" };
+
+// Kết quả CUỐI CÙNG của một khóa sau khi đã "đóng cửa" (cancel): không còn not_found
+export type ClosedResult = Exclude<LookupResult, { status: "not_found" }>;
+
 export interface PaymentGateway {
   // Tên cổng, lưu vào payments.provider (vd "fake", "vnpay")
   readonly provider: string;
   charge(request: ChargeRequest): Promise<ChargeResult>;
+
+  // HỎI LẠI: "giao dịch mang khóa này kết thúc thế nào?". CHỈ ĐỌC, không làm thay đổi gì ở cổng
+  // -> gọi lại bao nhiêu lần cũng an toàn. Không hỏi được -> ném GatewayUnavailableError.
+  // (Stripe: lấy lại PaymentIntent; VNPay: API truy vấn giao dịch querydr.)
+  retrieve(idempotencyKey: string): Promise<LookupResult>;
+
+  // ĐÓNG CỬA: nếu cổng CHƯA trừ tiền với khóa này thì hủy luôn, mọi lần charge SAU ĐÓ bằng khóa này
+  // đều bị từ chối (failed: payment_canceled). Trả về kết quả CUỐI CÙNG của khóa:
+  //   đã trừ tiền trước đó -> succeeded (không hủy được) | đang xử lý dở -> processing | còn lại -> failed.
+  // Vì sao cần, thay vì tin "not_found" của retrieve(): "chưa từng nhận" chỉ đúng TẠI LÚC HỎI. Một lệnh
+  // charge cùng khóa có thể đang trên đường tới cổng (khách bấm lại đúng lúc đó) và tới SAU câu hỏi
+  // -> tiền bị trừ mà mình đã ghi 'failed'. Hủy ở phía cổng làm hai việc "kiểm tra" và "chốt" thành
+  // MỘT thao tác nguyên tử ở nơi giữ tiền -> hoặc charge tới trước (succeeded), hoặc cancel tới trước.
+  // (Stripe: hủy PaymentIntent; VNPay: link thanh toán có hạn vnp_ExpireDate, hỏi lại sau khi hết hạn.)
+  cancel(idempotencyKey: string): Promise<ClosedResult>;
 }
 
 // ---------------------------------------------------------------------------
