@@ -93,6 +93,49 @@ if (reconcileGraceMs < 3 * gatewayTimeoutMs) {
   );
 }
 
+// Giới hạn thời gian ở phía Postgres cho MỌI kết nối của API và worker (không áp cho lệnh quản trị:
+// migration tạo index có thể chạy lâu hợp lệ). Đổi trong .env, không cần sửa code.
+const dbLockTimeoutMs = optionalInt("DB_LOCK_TIMEOUT_MS", 2_000);
+const dbStatementTimeoutMs = optionalInt("DB_STATEMENT_TIMEOUT_MS", 5_000);
+const dbIdleInTransactionTimeoutMs = optionalInt("DB_IDLE_IN_TRANSACTION_TIMEOUT_MS", 10_000);
+// Chờ khóa xảy ra BÊN TRONG một câu lệnh. Nếu lock >= statement thì statement_timeout luôn nổ trước,
+// lock_timeout thành vô dụng mà không ai biết -> từ chối khởi động thay vì chạy với cấu hình vô nghĩa.
+if (dbLockTimeoutMs >= dbStatementTimeoutMs) {
+  throw new Error(
+    `DB_LOCK_TIMEOUT_MS (${dbLockTimeoutMs}) phải nhỏ hơn DB_STATEMENT_TIMEOUT_MS (${dbStatementTimeoutMs}).`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Băm mật khẩu bằng scrypt (phase 5). Tham số đọc từ env, KHÔNG cố định trong code:
+// mỗi chuỗi hash tự ghi lại tham số đã dùng, nên đổi tham số về sau vẫn kiểm tra được hash cũ.
+//   N = 2^logN: độ "tốn" CPU + RAM; r: kích thước khối; p: số lần chạy song song.
+//   RAM mỗi lần băm ≈ 128 * N * r byte (mặc định 2^15 * 8 * 128 = 32 MiB).
+// ---------------------------------------------------------------------------
+const scryptLogN = optionalInt("SCRYPT_LOG_N", 15);
+const scryptR = optionalInt("SCRYPT_R", 8);
+const scryptP = optionalInt("SCRYPT_P", 3);
+const passwordMinLength = optionalInt("PASSWORD_MIN_LENGTH", 12);
+
+// Trần bộ nhớ: tham số gõ nhầm (vd SCRYPT_LOG_N=25) sẽ đòi 4 GiB RAM cho MỖI lần đăng nhập -> sập server
+const SCRYPT_MAX_MEMORY_BYTES = 256 * 1024 * 1024;
+if (scryptLogN < 10 || scryptLogN > 20 || scryptR > 32 || scryptP > 16) {
+  throw new Error("Tham số scrypt ngoài khoảng cho phép: SCRYPT_LOG_N 10–20, SCRYPT_R 1–32, SCRYPT_P 1–16.");
+}
+if (128 * 2 ** scryptLogN * scryptR > SCRYPT_MAX_MEMORY_BYTES) {
+  throw new Error(`Tham số scrypt cần hơn ${SCRYPT_MAX_MEMORY_BYTES / 1024 / 1024} MiB RAM mỗi lần băm, quá lớn.`);
+}
+// Sàn an toàn của OWASP: N*r*p >= 2^13 * 8 * 10 (các bộ tham số tương đương 2^17/8/1, 2^15/8/3, 2^13/8/10).
+// Chỉ ÉP trên production: dev/test được dùng tham số nhẹ cho nhanh (test đặt SCRYPT_LOG_N=10).
+// Giống X-User-Id: production luôn "đóng chặt" (fail closed).
+if (process.env.NODE_ENV === "production" && 2 ** scryptLogN * scryptR * scryptP < 2 ** 13 * 8 * 10) {
+  throw new Error("Tham số scrypt quá yếu cho production (cần N*r*p >= 2^13*8*10, vd 2^15/8/3).");
+}
+// NIST SP 800-63B: tối thiểu 8; dự án chọn 12 (người dùng quyết, 2026-12-09)
+if (passwordMinLength < 8 || passwordMinLength > 64) {
+  throw new Error(`PASSWORD_MIN_LENGTH phải trong khoảng 8–64, đang là ${passwordMinLength}.`);
+}
+
 export const config = {
   server: {
     host: process.env.HOST || "127.0.0.1", // chỉ nghe trên máy mình
@@ -142,6 +185,21 @@ export const config = {
     ...dbTarget(),
     user: APP_DB_ROLE,
     password: secret("APP_DB_PASSWORD"),
+  },
+  // Đăng ký / đăng nhập (phase 5)
+  auth: {
+    scrypt: { logN: scryptLogN, r: scryptR, p: scryptP },
+    // Độ dài tối thiểu của mật khẩu, tính theo ký tự SAU khi chuẩn hóa Unicode (NFKC)
+    passwordMinLength,
+  },
+  // Không cho một truy vấn giữ chặt kết nối mãi: pool chỉ có 10 kết nối, 10 request kẹt là API đứng hình
+  dbTimeouts: {
+    // Chờ khóa (dòng, advisory lock) tối đa bao lâu. Quá -> hủy câu lệnh, ROLLBACK, API trả 503
+    lockMs: dbLockTimeoutMs,
+    // Một câu SQL chạy tối đa bao lâu (thiếu index, dữ liệu phình to...)
+    statementMs: dbStatementTimeoutMs,
+    // Mở transaction rồi đứng yên (bug quên COMMIT) tối đa bao lâu -> Postgres cắt kết nối, nhả khóa
+    idleInTransactionMs: dbIdleInTransactionTimeoutMs,
   },
 } as const;
 

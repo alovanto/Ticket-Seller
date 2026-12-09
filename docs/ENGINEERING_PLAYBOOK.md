@@ -122,7 +122,9 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 4 bước 1: `releaseExpiredHolds` nhả vé đơn quá hạn theo lô (`FOR UPDATE SKIP LOCKED`), 173 test | ✅ xong |
 | Phase 4 bước 2: tiến trình worker riêng `npm run worker` (`WORKER_INTERVAL_MS`, mặc định 5000), tắt êm khi nhận SIGINT/SIGTERM | ✅ xong |
 | Phase 4 bước 3: đối soát payment kẹt `processing` (`retrieve` + `cancel`, migration 005, cổng giả thành tiến trình HTTP riêng), 213 test | ✅ xong. **Phase 4 xong.** Hoàn tiền tự động để phase 10 (người dùng chọn, xem `Design.md` §12) |
-| Phase 5 trở đi | Chưa làm (xem §10) |
+| Phase 5 bước 0: giới hạn thời gian DB (`DB_LOCK_TIMEOUT_MS` 2s, `DB_STATEMENT_TIMEOUT_MS` 5s, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` 10s) cho pool API + worker; quá hạn → `503 SERVER_BUSY` + `Retry-After`, 221 test | ✅ xong |
+| Phase 5 bước 1: bảng `users` (migration 006), `POST /api/auth/register`, băm scrypt (`api/src/auth/password.ts`), 252 test | ✅ xong (§6.15) |
+| Phase 5 còn lại (bước 2 đăng nhập/phiên, bước 3 bỏ `X-User-Id`, bước 4 chống dò mật khẩu) | Chưa làm. Đã chốt: **session ID lưu trong Postgres** (không JWT), băm mật khẩu bằng **scrypt có sẵn của Node**, tham số đọc từ cấu hình và lưu kèm trong chuỗi hash để đổi được về sau. Xem §10 |
 
 ### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
 Người dùng (quyết định ngày 2026-12-07): câu hỏi vụn về chi tiết code/DB **chậm và không còn phù hợp**.
@@ -376,16 +378,16 @@ throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, khôn
 | 200 | Đọc thành công; **gửi lại cùng Idempotency-Key** | header `idempotent-replayed: true` |
 | 201 | Tạo mới | đơn mới, thanh toán thành công |
 | 202 | Đã nhận nhưng **chưa biết kết quả** | thanh toán gặp timeout: hỏi lại bằng cùng `Idempotency-Key` |
-| 400 | Đầu vào sai | `VALIDATION_ERROR`, `TOO_MANY_TICKETS`, `MIXED_EVENTS`, `INVALID_HOST` |
+| 400 | Đầu vào sai | `VALIDATION_ERROR`, `TOO_MANY_TICKETS`, `MIXED_EVENTS`, `INVALID_HOST`, `INVALID_EMAIL`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` |
 | 401 | Chưa xác định được là ai | `UNAUTHENTICATED` |
 | 403 | Biết là ai/từ đâu nhưng không được phép | `ORIGIN_NOT_ALLOWED`, `CROSS_SITE_REQUEST_BLOCKED` |
 | 402 | Thanh toán bị từ chối | `CARD_DECLINED`, `INSUFFICIENT_FUNDS`, `PAYMENT_METHOD_INVALID`, `PAYMENT_CANCELED` (worker đã hủy lần thanh toán kẹt) |
 | 404 | Không có, **hoặc có nhưng không được biết** | `ORDER_NOT_FOUND` (đơn người khác), `TICKET_TYPE_NOT_FOUND` (sự kiện nháp) |
-| 409 | Xung đột trạng thái hiện tại | `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`, `ORDER_ALREADY_PAID`, `ORDER_EXPIRED`, `PAYMENT_IN_PROGRESS` |
+| 409 | Xung đột trạng thái hiện tại | `EMAIL_TAKEN`, `SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`, `ORDER_ALREADY_PAID`, `ORDER_EXPIRED`, `PAYMENT_IN_PROGRESS` |
 | 415 | Body không phải JSON | `UNSUPPORTED_MEDIA_TYPE` |
 | 422 | Hiểu yêu cầu nhưng mâu thuẫn | `IDEMPOTENCY_KEY_REUSED` |
 | 500 | Lỗi bất ngờ | `INTERNAL_ERROR` |
-| 503 | Tạm thời không phục vụ được (DB chết) | `/ready` |
+| 503 | Tạm thời không phục vụ được: DB chết, hoặc câu lệnh bị hủy vì quá giới hạn thời gian (kèm `Retry-After`) | `/ready`, `SERVER_BUSY` |
 
 **Nguyên tắc 404 thay cho 403:** khi việc trả 403 tự nó đã **xác nhận** tài nguyên tồn tại
 (đơn của người khác, sự kiện nháp), trả 404 **giống hệt** trường hợp không tồn tại.
@@ -731,6 +733,26 @@ mà API đã trừ tiền. Test không lộ lỗi này (một tiến trình, m�
 - Bỏ `FOR UPDATE SKIP LOCKED` khi nhận việc → 5 worker nhận 20 lần cho 15 payment (3/3 lần).
 - Chèn `await` giữa kiểm tra và ghi sổ trong `FakeGateway.cancel` → trừ tiền mà kết quả là hủy.
 
+### 6.15 Đăng ký tài khoản và lưu mật khẩu (phase 5)
+**Tình huống:** hai request đăng ký `An@gmail.com` và `an@gmail.com` cùng lúc; khách đặt mật khẩu tiếng Việt
+trên laptop rồi đăng nhập trên điện thoại; năm sau muốn tăng độ mạnh của hàm băm.
+
+**Cách giải (`api/src/auth/password.ts`, `api/src/services/users.ts`, migration 006):**
+- **Một nơi chuẩn hóa email** (`normalizeEmail`: trim + viết thường), dùng cho cả đăng ký và đăng nhập. DB có
+  `CHECK email = lower(btrim(email))` làm lớp cuối, và **chỉ nhận ASCII** để `lower()` của JS và Postgres không lệch.
+- **Không SELECT rồi INSERT.** INSERT thẳng, `UNIQUE (email)` phân xử, bắt `23505` + tên constraint → 409.
+- **Chuẩn hóa Unicode NFKC** trước khi băm **và** trước khi đếm độ dài: "ệ" dựng sẵn và "e" + dấu ghép là một.
+- **Băm ngoài transaction** (tốn ~100ms + nhiều MB RAM). Email trùng vẫn băm, để thời gian trả lời như nhau.
+- **Chuỗi hash tự mô tả** `$scrypt$ln=15,r=8,p=3$muối$băm`: `verifyPassword` đọc tham số từ chuỗi, không từ config,
+  nên đổi config không làm hỏng hash cũ; trả `needsRehash` để bước đăng nhập băm lại theo tham số mới.
+  Hash hỏng hoặc thuật toán lạ → **ném lỗi** (500), không lặng lẽ trả "sai mật khẩu" (sẽ che sự cố).
+- So sánh bằng `timingSafeEqual`. `maxmem` của `crypto.scrypt` mặc định 32 MiB, sát tham số mặc định → phải đặt.
+- Tham số scrypt: production ép sàn OWASP, mọi môi trường có trần RAM 256 MiB; test dùng `ln=10` cho nhanh,
+  có 1 test riêng chạy tham số thật.
+
+**Bằng chứng:** `test/register.test.ts`, `test/password.test.ts`. Phá thử (đều đỏ, đã khôi phục): bỏ NFKC; bỏ viết
+thường email; so sánh băm luôn đúng; bỏ bắt lỗi email trùng.
+
 ---
 
 ## 7. Bộ câu hỏi tự kiểm tra (checklist)
@@ -868,7 +890,16 @@ Hoàn tiền tự động (`refund()`, trạng thái `refunded`): **phase 10**, 
   Cần `refund()` trong `PaymentGateway` và trạng thái `refunded` (migration mới).
 
 ### Phase 5: đăng nhập
-- Bảng `users` (email UNIQUE, chuyển chữ thường), băm mật khẩu bằng **argon2id** hoặc bcrypt.
+- **Bước 0 (xong):** mọi kết nối của API và worker có `lock_timeout` / `statement_timeout` /
+  `idle_in_transaction_session_timeout` (đọc từ env, `lock < statement` kiểm tra lúc khởi động). Lỗi `55P03` / `57014`
+  → `isDbBusyError` → 503 `SERVER_BUSY`. Pool quản trị (migration) **không** bị giới hạn. Bẫy đã thấy khi phá thử:
+  bỏ giới hạn thì test chờ khóa **treo** chứ không đỏ, nên `test/db-timeouts.test.ts` đặt `timeout: 15_000` cho mỗi test.
+- Người dùng chọn (2026-12-09): **session ID** (bảng phiên trong Postgres, cookie chỉ chứa chuỗi ngẫu nhiên, DB lưu
+  **bản băm** của nó) thay vì JWT; băm mật khẩu bằng **`crypto.scrypt`** (không cài thư viện), tham số mặc định
+  N=2^15, r=8, p=3 (~32 MB). Yêu cầu: **không bó cứng**. Tham số scrypt nằm trong config, chuỗi hash lưu kèm
+  phiên bản + tham số (đổi tham số về sau vẫn kiểm tra được hash cũ, đăng nhập thành công thì băm lại theo tham số mới).
+  User `app` không có `DELETE` → đăng xuất = đặt `revoked_at`, không xóa dòng.
+- Bảng `users` (email UNIQUE, chuyển chữ thường).
 - Phiên: cookie `HttpOnly; Secure; SameSite=Lax`. Xóa `X-User-Id`.
 - Migration mới: `orders.user_id REFERENCES users(id)`.
 - Chống dò mật khẩu: rate limit, thông báo lỗi chung chung ("sai email hoặc mật khẩu").

@@ -24,12 +24,23 @@ pg.types.setTypeParser(pg.types.builtins.NUMERIC, toSafeNumber);
 // ---------------------------------------------------------------------------
 // Pool: giữ sẵn một nhóm kết nối, các request mượn rồi trả lại.
 // ---------------------------------------------------------------------------
-export function createPool(connection: pg.PoolConfig): pg.Pool {
+export type DbTimeouts = { lockMs: number; statementMs: number; idleInTransactionMs: number };
+
+// timeouts: chỉ pool của API/worker truyền vào. Pool quản trị (migrate/seed/reset) không giới hạn,
+// vì tạo index trên bảng lớn có thể chạy lâu một cách hợp lệ.
+export function createPool(connection: pg.PoolConfig, timeouts?: DbTimeouts): pg.Pool {
   const p = new pg.Pool({
     ...connection,
     max: 10, // tối đa 10 kết nối cùng lúc; request thứ 11 phải xếp hàng chờ
     idleTimeoutMillis: 30_000, // kết nối rảnh quá 30s thì đóng bớt
     connectionTimeoutMillis: 5_000, // chờ mượn kết nối quá 5s thì báo lỗi, không treo mãi
+    // Gửi kèm lúc mở kết nối -> Postgres tự áp cho MỌI câu lệnh trên kết nối đó,
+    // không câu SQL nào "quên" được giới hạn.
+    ...(timeouts && {
+      lock_timeout: timeouts.lockMs,
+      statement_timeout: timeouts.statementMs,
+      idle_in_transaction_session_timeout: timeouts.idleInTransactionMs,
+    }),
   });
 
   // Một kết nối đang rảnh trong pool bị lỗi (vd: Postgres khởi động lại).
@@ -40,8 +51,15 @@ export function createPool(connection: pg.PoolConfig): pg.Pool {
   return p;
 }
 
-// Pool của API — đăng nhập bằng user "app" (quyền tối thiểu)
-export const pool = createPool(config.db);
+// Pool của API và worker — đăng nhập bằng user "app" (quyền tối thiểu), có giới hạn thời gian
+export const pool = createPool(config.db, config.dbTimeouts);
+
+// Câu lệnh bị Postgres hủy vì chờ khóa quá lâu (55P03) hoặc chạy quá lâu (57014).
+// Đây là "hệ thống đang bận", không phải bug: transaction đã ROLLBACK sạch, thử lại là an toàn.
+const DB_BUSY_CODES = new Set(["55P03", "57014"]);
+export function isDbBusyError(err: unknown): boolean {
+  return typeof err === "object" && err !== null && DB_BUSY_CODES.has((err as { code?: string }).code ?? "");
+}
 
 // ---------------------------------------------------------------------------
 // Chạy nhiều câu SQL trong MỘT transaction, trên MỘT kết nối.

@@ -81,6 +81,11 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
     `failed`. Cổng nói "chưa từng nhận" thì phải **`cancel(key)` ở cổng** trước, không tự ghi `failed`.
     Không giữ khóa DB trong lúc gọi cổng. Ghi kết quả **chỉ** qua `recordGatewayResult` (chung với API).
     Khóa gửi cổng **chỉ** tạo bằng `gatewayKey()`.
+13. **Tài khoản:** một email một tài khoản (`uq_users_email` trên email đã chuẩn hóa; CHECK ở DB chặn email chưa
+    chuẩn hóa / không phải ASCII). Email **chỉ** chuẩn hóa qua `normalizeEmail()`. Mật khẩu chỉ lưu dạng băm scrypt
+    có muối, **chỉ** qua `hashPassword`/`verifyPassword` (`api/src/auth/password.ts`); không bao giờ trả
+    `password_hash` ra API hay ghi mật khẩu vào log. Giới hạn thời gian DB (`config.dbTimeouts`) áp cho mọi kết nối
+    của API và worker.
 
 ## Sửa file nào thì đọc mục nào (bắt buộc)
 | Sửa | Bắt buộc đọc trong playbook |
@@ -92,6 +97,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
 | `api/src/services/expiry.ts` (worker nhả vé) | §6.3, §6.13, §7.2, §10 Phase 4 |
 | `api/src/services/reconciliation.ts`, `api/src/worker.ts` | §6.13, §6.14, §7.2 |
+| `api/src/auth/*`, `api/src/services/users.ts`, `api/src/routes/auth.ts` | §6.15, §6.4, §7.3 |
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
@@ -162,6 +168,8 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/routes/` | HTTP: schema, header, mã trạng thái |
 | `api/src/services/orders.ts` | Giữ chỗ: khóa, đếm, trừ vé, chống trùng |
 | `api/src/config.ts` | Đọc và kiểm tra biến môi trường (fail fast) |
+| `api/src/auth/password.ts` | Băm/kiểm tra mật khẩu scrypt, chuỗi hash tự ghi tham số |
+| `api/src/services/users.ts`, `api/src/routes/auth.ts` | Đăng ký tài khoản (`POST /api/auth/register`) |
 | `api/src/db.ts` | Pool kết nối, `withTransaction` |
 | `api/scripts/check.ts` | `npm run check`: mọi bước kiểm tra trong một lệnh |
 | `api/scripts/lib/secrets.ts` | `npm run check:secrets`: quét mật khẩu thật trong thay đổi |

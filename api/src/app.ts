@@ -4,15 +4,19 @@
 import { randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { config } from "./config.ts";
-import { pool } from "./db.ts";
+import { isDbBusyError, pool } from "./db.ts";
 import { AppError } from "./errors.ts";
 import { createPaymentGateway } from "./payments/index.ts";
 import type { PaymentGateway } from "./payments/gateway.ts";
 import { errorResponses } from "./schemas/common.ts";
 import { registerRequestGuards } from "./security.ts";
+import { authRoutes } from "./routes/auth.ts";
 import { eventRoutes } from "./routes/events.ts";
 import { orderRoutes } from "./routes/orders.ts";
 import { paymentRoutes } from "./routes/payments.ts";
+
+// Gợi ý khách chờ bao nhiêu giây trước khi thử lại khi DB bận (header Retry-After của 503)
+const BUSY_RETRY_AFTER_SECONDS = 1;
 
 // Body lỗi chung cho mọi API. MỌI lỗi đều đi qua hàm này (error handler + not found),
 // nên không route nào quên được request_id.
@@ -118,6 +122,17 @@ export async function buildApp(
       return reply.code(400).send(errorBody(request, "VALIDATION_ERROR", err.message));
     }
 
+    // Postgres hủy câu lệnh vì chờ khóa / chạy quá lâu (config.dbTimeouts). Transaction đã ROLLBACK,
+    // không ghi dở gì -> 503 + Retry-After: khách gửi lại CÙNG Idempotency-Key là an toàn.
+    // Log warn (không phải error): bận nhất thời là chuyện bình thường; nhiều quá mới đáng báo động.
+    if (isDbBusyError(err)) {
+      request.log.warn({ err }, "DB bận: câu lệnh bị hủy vì quá giới hạn thời gian");
+      reply.header("retry-after", String(BUSY_RETRY_AFTER_SECONDS));
+      return reply.code(503).send(
+        errorBody(request, "SERVER_BUSY", "Hệ thống đang bận, vui lòng thử lại sau giây lát"),
+      );
+    }
+
     // Lỗi bất ngờ (vd: mất kết nối DB) -> 500. Chi tiết CHỈ ghi vào log,
     // không gửi cho client vì có thể lộ tên bảng, câu SQL, cấu hình nội bộ.
     const status = err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
@@ -138,6 +153,7 @@ export async function buildApp(
   });
 
   // Đăng ký route SAU khi đã cài bộ xử lý lỗi (xem giải thích ở trên)
+  await app.register(authRoutes);
   await app.register(eventRoutes);
   await app.register(orderRoutes);
   await app.register(paymentRoutes, {

@@ -66,6 +66,7 @@ cổng = chưa biết kết quả), y như khi cổng thật bị sự cố.
 | --- | --- |
 | `GET /health` | Tiến trình còn sống không (không kiểm tra DB) |
 | `GET /ready` | Sẵn sàng phục vụ không — 200 nếu DB ổn, 503 nếu DB không trả lời |
+| `POST /api/auth/register` | Tạo tài khoản. Body `{"email":"an@gmail.com","password":"mot cau dai de nho"}`. Email được bỏ khoảng trắng và viết thường, chỉ nhận email không dấu. Mật khẩu 12–128 ký tự (`PASSWORD_MIN_LENGTH`), **không** bắt buộc chữ hoa/số/ký tự đặc biệt, được dùng dấu cách và tiếng Việt. 201 `{user:{id,email,created_at}}`; 400 `INVALID_EMAIL` / `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG`; 409 `EMAIL_TAKEN`. Mật khẩu chỉ lưu dạng băm scrypt. (Chưa có đăng nhập: đang làm phase 5) |
 | `GET /api/events` | Danh sách sự kiện đang mở bán và **chưa diễn ra** |
 | `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại (sự kiện đã qua vẫn xem được) |
 | `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé (`SOLD_OUT`), sự kiện đã bắt đầu (`EVENT_ALREADY_STARTED`) hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
@@ -122,6 +123,10 @@ tự động (để dành tới khi có cổng thật).
 
 - Response chỉ chứa các trường đã khai báo trong schema của route (`api/src/routes/*`,
   phần dùng chung ở `api/src/schemas/common.ts`).
+- **`503 SERVER_BUSY`** kèm header `Retry-After: 1`: một câu lệnh DB chờ khóa quá `DB_LOCK_TIMEOUT_MS`
+  (mặc định 2 giây) hoặc chạy quá `DB_STATEMENT_TIMEOUT_MS` (mặc định 5 giây) nên bị hủy. Không có gì bị ghi dở:
+  gửi lại **cùng `Idempotency-Key`** là an toàn. Mở transaction rồi đứng yên quá
+  `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` (mặc định 10 giây) thì Postgres cắt kết nối và nhả khóa.
 
 ## Lớp chặn cho mọi request (`api/src/security.ts`)
 
