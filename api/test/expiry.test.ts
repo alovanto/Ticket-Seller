@@ -21,6 +21,7 @@ import {
   soldQty,
   TT,
 } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 
 // Cổng giả cho phép chen một việc vào GIỮA lúc đang trừ tiền (giả lập worker chạy đúng lúc đó)
 class SpyGateway implements PaymentGateway {
@@ -66,11 +67,11 @@ after(() => closeAll());
 type Item = { ticket_type_id: number; qty: number };
 const gold = (qty = 2): Item[] => [{ ticket_type_id: TT.rockGold, qty }];
 
-function postOrder(user: number, items: Item[], key: string = randomUUID()) {
+async function postOrder(user: number, items: Item[], key: string = randomUUID()) {
   return app.inject({
     method: "POST",
     url: "/api/orders",
-    headers: { "x-user-id": String(user), "idempotency-key": key },
+    headers: { ...(await asUser(user)), "idempotency-key": key },
     payload: { items },
   });
 }
@@ -81,11 +82,11 @@ async function hold(user = 7, items: Item[] = gold()): Promise<number> {
   return res.json().order.id;
 }
 
-function pay(orderId: number, user = 7, method: string = PM.success) {
+async function pay(orderId: number, user = 7, method: string = PM.success) {
   return app.inject({
     method: "POST",
     url: `/api/orders/${orderId}/pay`,
-    headers: { "x-user-id": String(user), "idempotency-key": randomUUID() },
+    headers: { ...(await asUser(user)), "idempotency-key": randomUUID() },
     payload: { payment_method: method },
   });
 }

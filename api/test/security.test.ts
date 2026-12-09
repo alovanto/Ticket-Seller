@@ -7,6 +7,7 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.ts";
 import { closeAll, findInconsistentTicketTypes, resetData, setupTestDatabase, soldQty, TT } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 
 let app: FastifyInstance;
 
@@ -22,12 +23,12 @@ after(() => closeAll(app));
 
 const VALID_BODY = JSON.stringify({ items: [{ ticket_type_id: TT.rockGold, qty: 1 }] });
 
-function post(extraHeaders: Record<string, string>, payload: string = VALID_BODY) {
+async function post(extraHeaders: Record<string, string>, payload: string = VALID_BODY) {
   return app.inject({
     method: "POST",
     url: "/api/orders",
     headers: {
-      "x-user-id": "7",
+      ...(await asUser(7)),
       "idempotency-key": randomUUID(),
       "content-type": "application/json",
       ...extraHeaders,
@@ -114,7 +115,7 @@ describe("② Chống CSRF cho request ghi", () => {
 describe("③ Danh sách Host (chống DNS rebinding)", () => {
   for (const url of ["/health", "/api/events", "/api/orders/1"]) {
     it(`Host lạ gọi ${url} -> 400 INVALID_HOST`, async () => {
-      const res = await app.inject({ method: "GET", url, headers: { host: "evil.example", "x-user-id": "7" } });
+      const res = await app.inject({ method: "GET", url, headers: { host: "evil.example", ...(await asUser(7)) } });
       assert.equal(res.statusCode, 400);
       assert.equal(res.json().error.code, "INVALID_HOST");
     });

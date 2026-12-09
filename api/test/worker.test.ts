@@ -14,6 +14,7 @@ import { FakeGateway } from "../src/payments/fake-gateway.ts";
 import { releaseExpiredHolds } from "../src/services/expiry.ts";
 import { startWorker as realStartWorker, type Worker, type WorkerLog } from "../src/worker-loop.ts";
 import { adminPool, closeAll, findInconsistentTicketTypes, resetData, setupTestDatabase, TT } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 
 // Ghi log vào mảng thay vì in ra màn hình, để test kiểm tra được
 function memoryLog() {
@@ -164,7 +165,7 @@ describe("Worker với DB thật", () => {
       const res = await app.inject({
         method: "POST",
         url: "/api/orders",
-        headers: { "x-user-id": String(user), "idempotency-key": randomUUID() },
+        headers: { ...(await asUser(user)), "idempotency-key": randomUUID() },
         payload: { items: [{ ticket_type_id: TT.rockGold, qty: 1 }] },
       });
       assert.equal(res.statusCode, 201, res.body);

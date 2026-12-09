@@ -23,3 +23,7 @@ process.env.PASSWORD_MIN_LENGTH = "12";
 if (!process.env.POSTGRES_DB.endsWith("_test")) {
   throw new Error(`Từ chối chạy test: database "${process.env.POSTGRES_DB}" không kết thúc bằng _test`);
 }
+// Phiên đăng nhập: cố định để test không phụ thuộc .env (cookie Secure -> tên "__Host-sid")
+process.env.SESSION_TTL_DAYS = "30";
+process.env.SESSION_IDLE_DAYS = "7";
+process.env.SESSION_COOKIE_SECURE = "true";

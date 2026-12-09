@@ -66,13 +66,18 @@ cổng = chưa biết kết quả), y như khi cổng thật bị sự cố.
 | --- | --- |
 | `GET /health` | Tiến trình còn sống không (không kiểm tra DB) |
 | `GET /ready` | Sẵn sàng phục vụ không — 200 nếu DB ổn, 503 nếu DB không trả lời |
-| `POST /api/auth/register` | Tạo tài khoản. Body `{"email":"an@gmail.com","password":"mot cau dai de nho"}`. Email được bỏ khoảng trắng và viết thường, chỉ nhận email không dấu. Mật khẩu 12–128 ký tự (`PASSWORD_MIN_LENGTH`), **không** bắt buộc chữ hoa/số/ký tự đặc biệt, được dùng dấu cách và tiếng Việt. 201 `{user:{id,email,created_at}}`; 400 `INVALID_EMAIL` / `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG`; 409 `EMAIL_TAKEN`. Mật khẩu chỉ lưu dạng băm scrypt. (Chưa có đăng nhập: đang làm phase 5) |
+| `POST /api/auth/register` | Tạo tài khoản. Body `{"email":"an@gmail.com","password":"mot cau dai de nho"}`. Email được bỏ khoảng trắng và viết thường, chỉ nhận email không dấu. Mật khẩu 12–128 ký tự (`PASSWORD_MIN_LENGTH`), **không** bắt buộc chữ hoa/số/ký tự đặc biệt, được dùng dấu cách và tiếng Việt. 201 `{user:{id,email,created_at}}`; 400 `INVALID_EMAIL` / `PASSWORD_TOO_SHORT` / `PASSWORD_TOO_LONG`; 409 `EMAIL_TAKEN`. Mật khẩu chỉ lưu dạng băm scrypt. Chưa tự đăng nhập: gọi `/login` sau đó |
+| `POST /api/auth/login` | Đăng nhập. Body như đăng ký. Đúng: 200 `{user}` + cookie phiên `__Host-sid` (`HttpOnly; Secure; SameSite=Lax`). Sai email, sai mật khẩu hay email không tồn tại đều trả **cùng** 401 `INVALID_CREDENTIALS`. Mỗi lần đăng nhập cấp phiên mới; được đăng nhập nhiều thiết bị cùng lúc |
+| `POST /api/auth/logout` | Thu hồi phiên hiện tại, xóa cookie. Luôn 204 |
+| `GET /api/auth/me` | Người đang đăng nhập: 200 `{user}`; chưa đăng nhập hoặc phiên hết hạn: 401 `UNAUTHENTICATED`. Phiên hết hạn sau `SESSION_TTL_DAYS` (30) ngày, hoặc sau `SESSION_IDLE_DAYS` (7) ngày không dùng. |
 | `GET /api/events` | Danh sách sự kiện đang mở bán và **chưa diễn ra** |
 | `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại (sự kiện đã qua vẫn xem được) |
-| `POST /api/orders` | Giữ chỗ 10 phút. Header `X-User-Id` (tạm, tới khi có đăng nhập) + `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé (`SOLD_OUT`), sự kiện đã bắt đầu (`EVENT_ALREADY_STARTED`) hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
+| `POST /api/orders` | Giữ chỗ 10 phút. **Cần đăng nhập** (cookie phiên) + header `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé (`SOLD_OUT`), sự kiện đã bắt đầu (`EVENT_ALREADY_STARTED`) hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
 | `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
-| `POST /api/orders/:id/pay` | Thanh toán (giả lập). Header `X-User-Id` + `Idempotency-Key`. Body `{"payment_method":"pm_card_visa"}`. Xem bảng dưới |
+| `POST /api/orders/:id/pay` | Thanh toán (giả lập). **Cần đăng nhập** + header `Idempotency-Key`. Body `{"payment_method":"pm_card_visa"}`. Xem bảng dưới |
 | `GET /api/tickets` | Vé của chính mình (chỉ đơn đã thanh toán mới có vé) |
+
+Các API đơn hàng, thanh toán, vé lấy "bạn là ai" **chỉ** từ cookie phiên. Chưa đăng nhập, phiên hết hạn hoặc đã đăng xuất: 401 `UNAUTHENTICATED`. Header `X-User-Id` (xác thực tạm của phase 2–4) **đã bỏ**, gửi lên cũng bị bỏ qua.
 
 ## Thanh toán (giả lập, hành xử như cổng thật)
 

@@ -14,6 +14,7 @@ import {
   soldQty,
   TT,
 } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 import { withoutRequestId } from "./helpers/http.ts";
 
 let app: FastifyInstance;
@@ -31,15 +32,15 @@ after(() => closeAll(app));
 
 type Item = { ticket_type_id: number; qty: number };
 
-function postOrder(opts: { user?: number | null; key?: string | null; items?: Item[]; body?: unknown }) {
+async function postOrder(opts: { user?: number | null; key?: string | null; items?: Item[]; body?: unknown }) {
   const headers: Record<string, string> = {};
-  if (opts.user !== null) headers["x-user-id"] = String(opts.user ?? 7);
+  if (opts.user !== null) Object.assign(headers, await asUser(opts.user ?? 7));
   if (opts.key !== null) headers["idempotency-key"] = opts.key ?? randomUUID();
   return app.inject({ method: "POST", url: "/api/orders", headers, payload: opts.body ?? { items: opts.items } });
 }
 
-function getOrder(user: number, id: number) {
-  return app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { "x-user-id": String(user) } });
+async function getOrder(user: number, id: number) {
+  return app.inject({ method: "GET", url: `/api/orders/${id}`, headers: await asUser(user) });
 }
 
 // Dời giờ bắt đầu của sự kiện: số giờ ÂM = đã bắt đầu từ bấy nhiêu giờ trước
@@ -129,7 +130,7 @@ describe("Chống tạo đơn trùng (Idempotency-Key)", () => {
 // ---------------------------------------------------------------------------
 describe("Đầu vào sai", () => {
   const cases: [string, Parameters<typeof postOrder>[0], number, string][] = [
-    ["thiếu X-User-Id", { user: null, items: [{ ticket_type_id: 2, qty: 1 }] }, 401, "UNAUTHENTICATED"],
+    ["chưa đăng nhập (không có cookie)", { user: null, items: [{ ticket_type_id: 2, qty: 1 }] }, 401, "UNAUTHENTICATED"],
     ["thiếu Idempotency-Key", { key: null, items: [{ ticket_type_id: 2, qty: 1 }] }, 400, "INVALID_IDEMPOTENCY_KEY"],
     ["Idempotency-Key quá ngắn", { key: "abc", items: [{ ticket_type_id: 2, qty: 1 }] }, 400, "INVALID_IDEMPOTENCY_KEY"],
     ["qty = 0", { items: [{ ticket_type_id: 2, qty: 0 }] }, 400, "VALIDATION_ERROR"],

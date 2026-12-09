@@ -19,6 +19,7 @@ import {
   setupTestDatabase,
   TT,
 } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 
 // Bọc cổng giả: đếm số lần bị gọi, và cho test chen một việc vào GIỮA lúc cổng đang xử lý
 class SpyGateway implements PaymentGateway {
@@ -73,15 +74,15 @@ async function holdOrder(user = 7, items: Item[] = [{ ticket_type_id: TT.rockGol
   const res = await app.inject({
     method: "POST",
     url: "/api/orders",
-    headers: { "x-user-id": String(user), "idempotency-key": randomUUID() },
+    headers: { ...(await asUser(user)), "idempotency-key": randomUUID() },
     payload: { items },
   });
   assert.equal(res.statusCode, 201, res.body);
   return res.json().order.id;
 }
 
-function pay(orderId: number, opts: { user?: number; key?: string | null; method?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = { "x-user-id": String(opts.user ?? 7) };
+async function pay(orderId: number, opts: { user?: number; key?: string | null; method?: string; body?: unknown } = {}) {
+  const headers: Record<string, string> = { ...(await asUser(opts.user ?? 7)) };
   if (opts.key !== null) headers["idempotency-key"] = opts.key ?? randomUUID();
   return app.inject({
     method: "POST",
@@ -332,7 +333,7 @@ describe("Trạng thái đơn và quyền", () => {
     assert.equal(res.json().order.status, "paid");
   });
 
-  it("thiếu X-User-Id: 401; thiếu Idempotency-Key: 400; body sai: 400 — đều không gọi cổng", async () => {
+  it("chưa đăng nhập: 401; thiếu Idempotency-Key: 400; body sai: 400 — đều không gọi cổng", async () => {
     const orderId = await holdOrder();
     const noUser = await app.inject({
       method: "POST",
@@ -352,9 +353,9 @@ describe("GET /api/tickets", () => {
     await pay(await holdOrder(7));
     await pay(await holdOrder(8, [{ ticket_type_id: TT.acousticPremium, qty: 1 }]), { user: 8 });
 
-    const mine = await app.inject({ method: "GET", url: "/api/tickets", headers: { "x-user-id": "7" } });
-    const theirs = await app.inject({ method: "GET", url: "/api/tickets", headers: { "x-user-id": "8" } });
-    const nobody = await app.inject({ method: "GET", url: "/api/tickets", headers: { "x-user-id": "9" } });
+    const mine = await app.inject({ method: "GET", url: "/api/tickets", headers: await asUser(7) });
+    const theirs = await app.inject({ method: "GET", url: "/api/tickets", headers: await asUser(8) });
+    const nobody = await app.inject({ method: "GET", url: "/api/tickets", headers: await asUser(9) });
 
     assert.equal(mine.json().tickets.length, 2);
     assert.equal(theirs.json().tickets.length, 1);
@@ -364,11 +365,11 @@ describe("GET /api/tickets", () => {
 
   it("đơn chưa trả tiền thì chưa có vé", async () => {
     await holdOrder(7);
-    const res = await app.inject({ method: "GET", url: "/api/tickets", headers: { "x-user-id": "7" } });
+    const res = await app.inject({ method: "GET", url: "/api/tickets", headers: await asUser(7) });
     assert.deepEqual(res.json().tickets, []);
   });
 
-  it("thiếu X-User-Id: 401", async () => {
+  it("chưa đăng nhập: 401", async () => {
     const res = await app.inject({ method: "GET", url: "/api/tickets" });
     assert.equal(res.statusCode, 401);
   });

@@ -9,6 +9,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import type { FastifyInstance, InjectOptions } from "fastify";
 import { buildApp } from "../src/app.ts";
 import { closeAll, resetData, setupTestDatabase, TT } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 import { UUID_PATTERN } from "./helpers/http.ts";
 
 let app: FastifyInstance;
@@ -146,14 +147,14 @@ describe("Schema response (DTO ra)", () => {
     const created = await app.inject({
       method: "POST",
       url: "/api/orders",
-      headers: { "x-user-id": "7", "idempotency-key": randomUUID() },
+      headers: { ...(await asUser(7)), "idempotency-key": randomUUID() },
       payload: { items: [{ ticket_type_id: TT.rockGold, qty: 2 }] },
     });
     assert.equal(created.statusCode, 201);
     const fetched = await app.inject({
       method: "GET",
       url: `/api/orders/${created.json().order.id}`,
-      headers: { "x-user-id": "7" },
+      headers: await asUser(7),
     });
 
     for (const res of [created, fetched]) {

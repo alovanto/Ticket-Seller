@@ -35,6 +35,7 @@ describe("user app (quyền tối thiểu)", () => {
     ["DELETE vé", "DELETE FROM tickets"],
     ["DELETE tài khoản", "DELETE FROM users"],
     ["TRUNCATE tài khoản", "TRUNCATE users"],
+    ["DELETE phiên đăng nhập (chỉ được thu hồi)", "DELETE FROM sessions"],
     ["TRUNCATE bảng thanh toán", "TRUNCATE payments"],
     ["TRUNCATE bảng", "TRUNCATE events"],
     ["DROP TABLE", "DROP TABLE order_items"],

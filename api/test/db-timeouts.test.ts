@@ -26,6 +26,7 @@ import {
   soldQty,
   TT,
 } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 
 const LOCK_MS = Number(process.env.DB_LOCK_TIMEOUT_MS);
 const STATEMENT_MS = Number(process.env.DB_STATEMENT_TIMEOUT_MS);
@@ -94,11 +95,11 @@ async function unblock(): Promise<void> {
   c.release();
 }
 
-function postOrder(user: number, key: string, qty = 2) {
+async function postOrder(user: number, key: string, qty = 2) {
   return app.inject({
     method: "POST",
     url: "/api/orders",
-    headers: { "x-user-id": String(user), "idempotency-key": key },
+    headers: { ...(await asUser(user)), "idempotency-key": key },
     payload: { items: [{ ticket_type_id: TT.rockGold, qty }] },
   });
 }
@@ -107,11 +108,11 @@ async function hold(user = 7): Promise<number> {
   assert.equal(res.statusCode, 201, res.body);
   return res.json().order.id;
 }
-function pay(orderId: number, key: string, user = 7) {
+async function pay(orderId: number, key: string, user = 7) {
   return app.inject({
     method: "POST",
     url: `/api/orders/${orderId}/pay`,
-    headers: { "x-user-id": String(user), "idempotency-key": key },
+    headers: { ...(await asUser(user)), "idempotency-key": key },
     payload: { payment_method: PM.success },
   });
 }
@@ -182,7 +183,7 @@ describe("Chờ khóa quá lâu -> 503 SERVER_BUSY, không ghi dở", () => {
     const other = await app.inject({
       method: "POST",
       url: "/api/orders",
-      headers: { "x-user-id": "8", "idempotency-key": randomUUID() },
+      headers: { ...(await asUser(8)), "idempotency-key": randomUUID() },
       payload: { items: [{ ticket_type_id: TT.rockSilver, qty: 1 }] },
     });
     assert.equal(other.statusCode, 201, other.body);

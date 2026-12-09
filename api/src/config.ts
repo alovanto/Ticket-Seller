@@ -127,13 +127,26 @@ if (128 * 2 ** scryptLogN * scryptR > SCRYPT_MAX_MEMORY_BYTES) {
 }
 // Sàn an toàn của OWASP: N*r*p >= 2^13 * 8 * 10 (các bộ tham số tương đương 2^17/8/1, 2^15/8/3, 2^13/8/10).
 // Chỉ ÉP trên production: dev/test được dùng tham số nhẹ cho nhanh (test đặt SCRYPT_LOG_N=10).
-// Giống X-User-Id: production luôn "đóng chặt" (fail closed).
+// Production luôn "đóng chặt" (fail closed): cấu hình yếu thì từ chối khởi động.
 if (process.env.NODE_ENV === "production" && 2 ** scryptLogN * scryptR * scryptP < 2 ** 13 * 8 * 10) {
   throw new Error("Tham số scrypt quá yếu cho production (cần N*r*p >= 2^13*8*10, vd 2^15/8/3).");
 }
 // NIST SP 800-63B: tối thiểu 8; dự án chọn 12 (người dùng quyết, 2026-12-09)
 if (passwordMinLength < 8 || passwordMinLength > 64) {
   throw new Error(`PASSWORD_MIN_LENGTH phải trong khoảng 8–64, đang là ${passwordMinLength}.`);
+}
+
+// Phiên đăng nhập (phase 5 bước 2). Người dùng chọn: tối đa 30 ngày, và hết hạn nếu 7 ngày không dùng.
+const sessionTtlDays = optionalInt("SESSION_TTL_DAYS", 30);
+const sessionIdleDays = optionalInt("SESSION_IDLE_DAYS", 7);
+if (sessionIdleDays > sessionTtlDays) {
+  throw new Error(`SESSION_IDLE_DAYS (${sessionIdleDays}) không được lớn hơn SESSION_TTL_DAYS (${sessionTtlDays}).`);
+}
+// Cookie chỉ gửi qua HTTPS. Dev trên http://localhost vẫn chạy (trình duyệt coi localhost là an toàn).
+// Tắt (=false) chỉ để thử trên máy khác qua http trong mạng nội bộ; production BẮT BUỘC bật.
+const sessionCookieSecure = oneOf("SESSION_COOKIE_SECURE", ["true", "false"] as const, "true") === "true";
+if (process.env.NODE_ENV === "production" && !sessionCookieSecure) {
+  throw new Error("SESSION_COOKIE_SECURE=false không được phép trên production.");
 }
 
 export const config = {
@@ -191,6 +204,14 @@ export const config = {
     scrypt: { logN: scryptLogN, r: scryptR, p: scryptP },
     // Độ dài tối thiểu của mật khẩu, tính theo ký tự SAU khi chuẩn hóa Unicode (NFKC)
     passwordMinLength,
+    session: {
+      ttlDays: sessionTtlDays, // sống tối đa bao lâu kể từ lúc đăng nhập
+      idleDays: sessionIdleDays, // không dùng quá bao lâu thì hết hạn
+      cookieSecure: sessionCookieSecure,
+      // Tiền tố "__Host-": trình duyệt CHỈ nhận cookie này khi có Secure, Path=/ và không có Domain
+      // -> trang con khác (vd evil.ticket.vn) không ghi đè được cookie phiên. Không Secure thì không dùng được tiền tố.
+      cookieName: sessionCookieSecure ? "__Host-sid" : "sid",
+    },
   },
   // Không cho một truy vấn giữ chặt kết nối mãi: pool chỉ có 10 kết nối, 10 request kẹt là API đứng hình
   dbTimeouts: {

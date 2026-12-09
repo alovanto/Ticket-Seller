@@ -26,7 +26,7 @@ theo bảng "Sửa file nào thì đọc mục nào" ở dưới. (OpenCode tự
   2. **ghi vào `Design.md` §12 "Nhật ký điều chỉnh"** (phase, đổi gì, vì sao),
   3. **chỉ sửa phần liên quan**. **Không refactor lại toàn bộ.**
 - Code hiện tại = những gì **đã làm tới phase hiện tại**. Phần `Design.md` có mà code chưa có
-  (vd trạng thái `pending`, Redis, hàng đợi, worker) là **việc của phase sau**, không phải lỗi cần sửa.
+  (vd trạng thái `pending`, Redis, hàng đợi) là **việc của phase sau**, không phải lỗi cần sửa.
 - **Chỉ làm phase hiện tại** (xem playbook §1.3). Không dựng trước thành phần của phase sau,
   không thêm tính năng ngoài yêu cầu.
 - Trạng thái commit: **xem `git log`**, đừng tin chữ "chưa commit / đã commit" trong tài liệu.
@@ -86,6 +86,10 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
     có muối, **chỉ** qua `hashPassword`/`verifyPassword` (`api/src/auth/password.ts`); không bao giờ trả
     `password_hash` ra API hay ghi mật khẩu vào log. Giới hạn thời gian DB (`config.dbTimeouts`) áp cho mọi kết nối
     của API và worker.
+    **Phiên:** DB chỉ lưu SHA-256 của token (`hashToken`); đăng xuất = `revoked_at`, không xóa; đăng nhập sai luôn là
+    MỘT lỗi `INVALID_CREDENTIALS` và email lạ vẫn băm mồi; mỗi lần đăng nhập cấp token mới.
+    **Danh tính:** "ai đang gọi" chỉ lấy từ phiên qua `requireUser`; không nhận user id từ header/URL/body.
+    `orders.user_id`, `payments.user_id` có khóa ngoại tới `users`. Giới hạn đơn giữ và idempotency tính theo tài khoản.
 
 ## Sửa file nào thì đọc mục nào (bắt buộc)
 | Sửa | Bắt buộc đọc trong playbook |
@@ -97,7 +101,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
 | `api/src/services/expiry.ts` (worker nhả vé) | §6.3, §6.13, §7.2, §10 Phase 4 |
 | `api/src/services/reconciliation.ts`, `api/src/worker.ts` | §6.13, §6.14, §7.2 |
-| `api/src/auth/*`, `api/src/services/users.ts`, `api/src/routes/auth.ts` | §6.15, §6.4, §7.3 |
+| `api/src/auth/*`, `api/src/services/users.ts`, `api/src/routes/auth.ts` | §6.15, §6.16, §6.4, §7.3 |
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
@@ -169,7 +173,8 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/services/orders.ts` | Giữ chỗ: khóa, đếm, trừ vé, chống trùng |
 | `api/src/config.ts` | Đọc và kiểm tra biến môi trường (fail fast) |
 | `api/src/auth/password.ts` | Băm/kiểm tra mật khẩu scrypt, chuỗi hash tự ghi tham số |
-| `api/src/services/users.ts`, `api/src/routes/auth.ts` | Đăng ký tài khoản (`POST /api/auth/register`) |
+| `api/src/auth/session.ts` | Phiên đăng nhập: tạo, tra (`requireUser`), thu hồi, cookie |
+| `api/src/services/users.ts`, `api/src/routes/auth.ts` | Đăng ký, đăng nhập, đăng xuất, `/api/auth/me` |
 | `api/src/db.ts` | Pool kết nối, `withTransaction` |
 | `api/scripts/check.ts` | `npm run check`: mọi bước kiểm tra trong một lệnh |
 | `api/scripts/lib/secrets.ts` | `npm run check:secrets`: quét mật khẩu thật trong thay đổi |
@@ -183,3 +188,4 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/src/schemas/` | Schema vào/ra dùng chung (DTO) |
 | `db/migrations/` | Cấu trúc DB (chỉ thêm file mới) |
 | `api/test/` | Test, chạy trên DB `ticket_seller_test` |
+| `api/test/helpers/auth.ts` | `asUser(7)`: tạo user + phiên thẳng trong DB, trả header cookie cho test |

@@ -2,6 +2,7 @@
 // index.ts gọi hàm này rồi listen(); test gọi hàm này rồi dùng app.inject()
 // để gửi request ngay trong bộ nhớ, không cần bật server thật.
 import { randomUUID } from "node:crypto";
+import fastifyCookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { config } from "./config.ts";
 import { isDbBusyError, pool } from "./db.ts";
@@ -54,6 +55,10 @@ export async function buildApp(
 
   // Lớp chặn chạy đầu tiên cho mọi request: chỉ nhận JSON, kiểm tra Host, chống CSRF
   registerRequestGuards(app, config.security);
+
+  // Đọc header Cookie -> request.cookies; thêm reply.setCookie/clearCookie (phiên đăng nhập, phase 5).
+  // Plugin chính thức của Fastify, ghim phiên bản chính xác trong package.json.
+  await app.register(fastifyCookie);
 
   // LIVENESS — "tiến trình Node còn chạy không?"
   // Cố tình KHÔNG kiểm tra DB: nếu DB sập mà /health báo lỗi, hệ thống giám sát

@@ -1,6 +1,6 @@
 // Tầng HTTP cho đơn hàng: kiểm tra đầu vào, lấy danh tính, gọi service, chọn mã trạng thái.
 import type { FastifyPluginAsync } from "fastify";
-import { getUserId } from "../auth.ts";
+import { requireUser } from "../auth/session.ts";
 import { requireIdempotencyKey } from "../idempotency.ts";
 import { AppError } from "../errors.ts";
 import { errorResponses, idParamsSchema, idSchema } from "../schemas/common.ts";
@@ -16,7 +16,7 @@ import {
 export const orderRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
   // POST /api/orders — giữ chỗ
-  // Header:  X-User-Id (tạm), Idempotency-Key
+  // Header:  cookie phiên (đăng nhập), Idempotency-Key
   // Body:    { "items": [ { "ticket_type_id": 2, "qty": 2 } ] }
   // Trả:     201 đơn mới | 200 + Idempotent-Replayed: true (gửi lại cùng mã)
   // -------------------------------------------------------------------------
@@ -51,7 +51,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      const userId = getUserId(request);
+      const userId = (await requireUser(request)).user.id;
 
       const key = requireIdempotencyKey(request);
 
@@ -79,7 +79,7 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request) => {
-      const userId = getUserId(request);
+      const userId = (await requireUser(request)).user.id;
       const order = await getOrderForUser(userId, request.params.id);
       if (!order) {
         throw new AppError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng");

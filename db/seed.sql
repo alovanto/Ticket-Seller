@@ -4,7 +4,7 @@ BEGIN;
 -- Liệt kê RÕ mọi bảng nghiệp vụ, không trông vào CASCADE: CASCADE chỉ kéo theo bảng
 -- THAM CHIẾU TỚI các bảng được liệt kê, dễ sót (vd thiếu orders thì còn lại các đơn
 -- "held" không có dòng vé nào). Thêm bảng mới -> thêm vào danh sách này.
-TRUNCATE tickets, payments, order_items, orders, ticket_types, events, users RESTART IDENTITY CASCADE;
+TRUNCATE tickets, payments, order_items, orders, ticket_types, events, sessions, users RESTART IDENTITY CASCADE;
 
 -- 2 sự kiện đang mở bán + 1 sự kiện nháp (để kiểm tra API không lộ sự kiện nháp)
 -- Ngày TƯƠNG ĐỐI so với lúc chạy seed: dữ liệu mẫu không bao giờ "hết hạn"

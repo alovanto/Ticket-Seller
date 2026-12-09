@@ -2,7 +2,7 @@
 import { pool } from "../db.ts";
 import { config } from "../config.ts";
 import { AppError } from "../errors.ts";
-import { hashPassword, passwordLength } from "../auth/password.ts";
+import { hashPassword, passwordLength, verifyPassword } from "../auth/password.ts";
 
 export const PASSWORD_MAX_LENGTH = 128; // chặn chuỗi khổng lồ; câu mật khẩu dài cỡ nào cũng dư
 
@@ -64,4 +64,51 @@ export async function registerUser(input: { email: string; password: string }): 
     }
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------
+// ĐĂNG NHẬP: kiểm tra email + mật khẩu. Đúng -> trả user; sai -> MỘT lỗi chung cho mọi trường hợp.
+// ---------------------------------------------------------------------------
+const invalidCredentials = () => new AppError(401, "INVALID_CREDENTIALS", "Sai email hoặc mật khẩu");
+
+// Hash "mồi" để băm khi email KHÔNG tồn tại. Không có nó: email lạ trả lời sau ~2ms, email có thật sau
+// ~100ms (vì phải băm) -> kẻ xấu đo thời gian là biết email nào có tài khoản, rồi chỉ dò mật khẩu các email đó.
+// Tạo lười một lần, bằng tham số HIỆN TẠI để thời gian băm giống hệt người dùng thật.
+let dummyHash: Promise<string> | null = null;
+// Gọi sẵn lúc khởi động (routes/auth.ts) để lần đăng nhập ĐẦU TIÊN với email lạ không chậm gấp đôi.
+export function getDummyHash(): Promise<string> {
+  dummyHash ??= hashPassword("khong-phai-mat-khau-cua-ai-ca");
+  return dummyHash;
+}
+
+export async function authenticate(input: { email: string; password: string }): Promise<UserView> {
+  // Không kiểm tra định dạng email ở đây: email sai định dạng cũng chỉ là "không tìm thấy",
+  // đi đúng con đường (và thời gian) đó.
+  const email = normalizeEmail(input.email);
+  const { rows } = await pool.query<UserView & { password_hash: string }>(
+    "SELECT id, email, created_at, password_hash FROM users WHERE email = $1",
+    [email],
+  );
+  const found = rows[0];
+
+  if (!found) {
+    await verifyPassword(input.password, await getDummyHash());
+    throw invalidCredentials();
+  }
+
+  const { ok, needsRehash } = await verifyPassword(input.password, found.password_hash);
+  if (!ok) throw invalidCredentials();
+
+  if (needsRehash) {
+    // Tham số scrypt đã được nâng trong config -> băm lại theo tham số mới (chỉ làm được lúc này, vì đây là
+    // lúc DUY NHẤT server có mật khẩu thật). Điều kiện password_hash = hash cũ: nếu đúng lúc đó người dùng
+    // vừa đổi mật khẩu ở chỗ khác thì không ghi đè lên mật khẩu mới.
+    const upgraded = await hashPassword(input.password);
+    await pool.query("UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3", [
+      found.id,
+      upgraded,
+      found.password_hash,
+    ]);
+  }
+  return { id: found.id, email: found.email, created_at: found.created_at };
 }

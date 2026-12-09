@@ -32,6 +32,7 @@ import {
   soldQty,
   TT,
 } from "./helpers/db.ts";
+import { asUser } from "./helpers/auth.ts";
 
 // Cổng giả có "công tắc" để dựng sự cố, và đếm số lần bị hỏi
 class SpyGateway implements PaymentGateway {
@@ -102,18 +103,18 @@ async function holdOrder(user = 7, items: Item[] = [{ ticket_type_id: TT.rockGol
   const res = await app.inject({
     method: "POST",
     url: "/api/orders",
-    headers: { "x-user-id": String(user), "idempotency-key": randomUUID() },
+    headers: { ...(await asUser(user)), "idempotency-key": randomUUID() },
     payload: { items },
   });
   assert.equal(res.statusCode, 201, res.body);
   return res.json().order.id;
 }
 
-function pay(orderId: number, opts: { user?: number; key?: string; method?: string } = {}) {
+async function pay(orderId: number, opts: { user?: number; key?: string; method?: string } = {}) {
   return app.inject({
     method: "POST",
     url: `/api/orders/${orderId}/pay`,
-    headers: { "x-user-id": String(opts.user ?? 7), "idempotency-key": opts.key ?? randomUUID() },
+    headers: { ...(await asUser(opts.user ?? 7)), "idempotency-key": opts.key ?? randomUUID() },
     payload: { payment_method: opts.method ?? PM.success },
   });
 }

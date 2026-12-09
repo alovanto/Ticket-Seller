@@ -8,6 +8,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { pool } from "../src/db.ts";
 import { closeAll, resetData, setupTestDatabase, TT } from "./helpers/db.ts";
+import { ensureUser } from "./helpers/auth.ts";
 
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -22,6 +23,7 @@ after(() => closeAll());
 
 // Tạo một đơn "held" có 2 vé Gold, ghi thẳng bằng SQL (không qua API)
 async function createHeldOrder(userId = 7): Promise<number> {
+  await ensureUser(userId); // từ migration 008: đơn phải thuộc một tài khoản có thật
   const { rows } = await pool.query<{ id: number }>(
     `INSERT INTO orders (user_id, total, idempotency_key, request_hash, expires_at)
      VALUES ($1, 2000000, $2, $3, now() + interval '10 minutes') RETURNING id`,
@@ -200,5 +202,26 @@ describe("tickets", () => {
       ),
       { code: CHECK_VIOLATION, constraint: "ticket_checked_in_has_time" },
     );
+  });
+});
+
+describe("Khóa ngoại tới users (phase 5 bước 3)", () => {
+  it("không tạo được đơn của user không tồn tại", async () => {
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO orders (user_id, total, idempotency_key, request_hash, expires_at)
+         VALUES (424242, 1000, $1, $2, now() + interval '10 minutes')`,
+        [randomUUID(), HASH],
+      ),
+      { code: FOREIGN_KEY_VIOLATION, constraint: "fk_orders_user" },
+    );
+  });
+
+  it("không tạo được payment của user không tồn tại", async () => {
+    const orderId = await createHeldOrder();
+    await assert.rejects(insertPayment(orderId, { userId: 424242 }), {
+      code: FOREIGN_KEY_VIOLATION,
+      constraint: "fk_payments_user",
+    });
   });
 });

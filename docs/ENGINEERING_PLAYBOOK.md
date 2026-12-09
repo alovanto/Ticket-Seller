@@ -124,7 +124,9 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 4 bước 3: đối soát payment kẹt `processing` (`retrieve` + `cancel`, migration 005, cổng giả thành tiến trình HTTP riêng), 213 test | ✅ xong. **Phase 4 xong.** Hoàn tiền tự động để phase 10 (người dùng chọn, xem `Design.md` §12) |
 | Phase 5 bước 0: giới hạn thời gian DB (`DB_LOCK_TIMEOUT_MS` 2s, `DB_STATEMENT_TIMEOUT_MS` 5s, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` 10s) cho pool API + worker; quá hạn → `503 SERVER_BUSY` + `Retry-After`, 221 test | ✅ xong |
 | Phase 5 bước 1: bảng `users` (migration 006), `POST /api/auth/register`, băm scrypt (`api/src/auth/password.ts`), 252 test | ✅ xong (§6.15) |
-| Phase 5 còn lại (bước 2 đăng nhập/phiên, bước 3 bỏ `X-User-Id`, bước 4 chống dò mật khẩu) | Chưa làm. Đã chốt: **session ID lưu trong Postgres** (không JWT), băm mật khẩu bằng **scrypt có sẵn của Node**, tham số đọc từ cấu hình và lưu kèm trong chuỗi hash để đổi được về sau. Xem §10 |
+| Phase 5 bước 2: bảng `sessions` (migration 007), `POST /api/auth/login`, `/logout`, `GET /api/auth/me`, cookie qua `@fastify/cookie` 11.1.5 (ghim), 270 test | ✅ xong (§6.16) |
+| Phase 5 bước 3: bỏ `X-User-Id`, đơn/thanh toán/vé lấy người dùng từ phiên (`requireUser`); khóa ngoại `orders`/`payments.user_id` → `users` (migration 008); test đăng nhập qua `test/helpers/auth.ts`, 277 test | ✅ xong (§6.17) |
+| Phase 5 còn lại (đổi mật khẩu + đăng xuất mọi thiết bị, bước 4 chống dò mật khẩu) | Chưa làm. Đã chốt: **session ID lưu trong Postgres** (không JWT), băm mật khẩu bằng **scrypt có sẵn của Node**, tham số đọc từ cấu hình và lưu kèm trong chuỗi hash để đổi được về sau. Xem §10 |
 
 ### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
 Người dùng (quyết định ngày 2026-12-07): câu hỏi vụn về chi tiết code/DB **chậm và không còn phù hợp**.
@@ -188,7 +190,8 @@ paper), nói ở mức "thường làm", không bịa con số.
 11. **Không tin dữ liệu từ client.** Giá, tổng tiền, trạng thái, user… đều lấy hoặc tính ở server.
 12. Mọi câu SQL dùng **tham số `$1, $2`**. Không bao giờ ghép chuỗi giá trị vào SQL.
 13. Đọc dữ liệu của user thì **luôn lọc theo `user_id` của người gọi** (chống IDOR).
-14. Header `X-User-Id` chỉ là xác thực **tạm** cho dev (phase 2–4). Trên production phải từ chối (đã có).
+14. "Ai đang gọi" **chỉ** lấy từ phiên đăng nhập (`requireUser`). Không nhận user id từ header, URL hay body.
+    (`X-User-Id` là xác thực tạm của phase 2–4, đã xóa ở phase 5 bước 3.)
 15. Lỗi 500 **không được** lộ chi tiết nội bộ (câu SQL, tên bảng, stack trace) ra client. Chỉ ghi log.
 
 **Chất lượng**
@@ -290,7 +293,8 @@ api/src/
   config.ts                đọc + kiểm tra env MỘT lần (fail fast)
   db.ts                    pool, withTransaction, checkDbConnection
   errors.ts                class AppError
-  auth.ts                  getUserId (tạm: X-User-Id)
+  auth/password.ts         băm / kiểm tra mật khẩu (scrypt)
+  auth/session.ts          phiên: tạo, requireUser, thu hồi, cookie
   security.ts              registerRequestGuards
   routes/events.ts         GET /api/events, /api/events/:id
   routes/orders.ts         POST /api/orders, GET /api/orders/:id
@@ -379,7 +383,7 @@ throw new AppError(409, "SOLD_OUT", `Loại vé ${id} chỉ còn ${n} vé, khôn
 | 201 | Tạo mới | đơn mới, thanh toán thành công |
 | 202 | Đã nhận nhưng **chưa biết kết quả** | thanh toán gặp timeout: hỏi lại bằng cùng `Idempotency-Key` |
 | 400 | Đầu vào sai | `VALIDATION_ERROR`, `TOO_MANY_TICKETS`, `MIXED_EVENTS`, `INVALID_HOST`, `INVALID_EMAIL`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG` |
-| 401 | Chưa xác định được là ai | `UNAUTHENTICATED` |
+| 401 | Chưa xác định được là ai | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` (đăng nhập sai, một lỗi chung cho mọi trường hợp) |
 | 403 | Biết là ai/từ đâu nhưng không được phép | `ORIGIN_NOT_ALLOWED`, `CROSS_SITE_REQUEST_BLOCKED` |
 | 402 | Thanh toán bị từ chối | `CARD_DECLINED`, `INSUFFICIENT_FUNDS`, `PAYMENT_METHOD_INVALID`, `PAYMENT_CANCELED` (worker đã hủy lần thanh toán kẹt) |
 | 404 | Không có, **hoặc có nhưng không được biết** | `ORDER_NOT_FOUND` (đơn người khác), `TICKET_TYPE_NOT_FOUND` (sự kiện nháp) |
@@ -753,6 +757,40 @@ trên laptop rồi đăng nhập trên điện thoại; năm sau muốn tăng đ
 **Bằng chứng:** `test/register.test.ts`, `test/password.test.ts`. Phá thử (đều đỏ, đã khôi phục): bỏ NFKC; bỏ viết
 thường email; so sánh băm luôn đúng; bỏ bắt lỗi email trùng.
 
+### 6.16 Phiên đăng nhập (phase 5 bước 2)
+**Tình huống:** đăng xuất phải có hiệu lực ngay; lộ DB không được lộ phiên; kẻ xấu đo thời gian đăng nhập để biết
+email nào có tài khoản; kẻ xấu cài sẵn mã phiên cho nạn nhân (session fixation).
+
+**Cách giải (`api/src/auth/session.ts`, `authenticate` trong `services/users.ts`, migration 007):**
+- Cookie chỉ chứa token ngẫu nhiên 32 byte; DB lưu **SHA-256** của token (token đủ ngẫu nhiên nên băm nhanh là đủ,
+  scrypt chỉ cần cho mật khẩu do người đặt). `CHECK token_hash ~ '^[0-9a-f]{64}$'` chặn lỡ lưu token thật.
+- Tra phiên: `token_hash` khớp + `revoked_at IS NULL` + `expires_at > now()` + `last_seen_at` trong `SESSION_IDLE_DAYS`.
+  Hạn "không dùng" lấy từ config, không lưu trong DB. `last_seen_at` chỉ ghi khi đã cũ hơn 1 giờ (không ghi mỗi request).
+- Đăng xuất = `UPDATE … SET revoked_at` (user `app` không có DELETE). Luôn 204. Là POST nên đi qua lớp CSRF.
+- Đăng nhập: email lạ **vẫn băm** một hash mồi (tạo sẵn lúc khởi động) → cùng thời gian, cùng lỗi 401
+  `INVALID_CREDENTIALS`. Luôn cấp token mới và thu hồi phiên cũ mà request đang mang. Hash tham số cũ thì băm lại
+  (`UPDATE … WHERE password_hash = <hash cũ>` để không đè lên mật khẩu vừa đổi).
+- Cookie `__Host-sid; HttpOnly; Secure; SameSite=Lax; Path=/`. Tiền tố `__Host-` buộc Secure và cấm Domain.
+  Production cấm `SESSION_COOKIE_SECURE=false`.
+
+**Bằng chứng:** `test/login.test.ts`. Phá thử (đều đỏ, đã khôi phục): bỏ băm mồi (test đo thời gian bắt được);
+đăng nhập không thu hồi phiên cũ; bỏ `revoked_at IS NULL`; nới hạn không dùng; cookie không HttpOnly.
+
+### 6.17 Danh tính chỉ đến từ phiên (phase 5 bước 3)
+**Tình huống:** phase 2–4 dùng header `X-User-Id` do client tự khai: ai cũng giả làm người khác được.
+
+**Cách giải:** route đơn hàng / thanh toán / vé gọi `requireUser(request)`; service vẫn nhận `userId` như cũ, nên
+logic khóa, giới hạn, idempotency **không đổi** — chỉ đổi chỗ trả lời câu hỏi "ai đang gọi". Các luật tính theo
+**tài khoản**, không theo phiên: 2 thiết bị gửi cùng `Idempotency-Key` → 1 đơn; giới hạn đơn giữ tính chung mọi thiết bị.
+Khóa ngoại `fk_orders_user`, `fk_payments_user` (migration 008) là lớp thứ hai ở DB. Chèn đơn làm Postgres khóa
+`FOR KEY SHARE` dòng `users`; khóa này không xung đột với `UPDATE users SET password_hash`, nên thứ tự khóa giữ nguyên.
+
+**Test:** `test/helpers/auth.ts` (`asUser(7)`) ghi thẳng user + phiên vào DB rồi trả cookie (nhanh, không băm, không
+gọi /login), nhưng cookie vẫn đi qua `requireUser` thật. Bẫy đã gặp: 20 request song song cùng tạo user 7 →
+`ON CONFLICT (id)` vẫn lỗi vì va vào `uq_users_email` trước; phải dùng `ON CONFLICT DO NOTHING` không chỉ định ràng buộc.
+`test/session-orders.test.ts` đi luồng thật đăng ký → đăng nhập → mua → trả tiền → đăng xuất.
+Phá thử (đều đỏ, đã khôi phục): route lại tin `X-User-Id`; bỏ khóa ngoại orders → users.
+
 ---
 
 ## 7. Bộ câu hỏi tự kiểm tra (checklist)
@@ -900,8 +938,10 @@ Hoàn tiền tự động (`refund()`, trạng thái `refunded`): **phase 10**, 
   phiên bản + tham số (đổi tham số về sau vẫn kiểm tra được hash cũ, đăng nhập thành công thì băm lại theo tham số mới).
   User `app` không có `DELETE` → đăng xuất = đặt `revoked_at`, không xóa dòng.
 - Bảng `users` (email UNIQUE, chuyển chữ thường).
-- Phiên: cookie `HttpOnly; Secure; SameSite=Lax`. Xóa `X-User-Id`.
-- Migration mới: `orders.user_id REFERENCES users(id)`.
+- Phiên: cookie `HttpOnly; Secure; SameSite=Lax`. Xóa `X-User-Id` (✅ bước 3).
+- Migration 008: `orders.user_id`, `payments.user_id REFERENCES users(id)` (✅ bước 3).
+- Người dùng chọn (2026-12-09): **đổi mật khẩu thì thu hồi MỌI phiên**, cấp phiên mới cho máy đang dùng; phải nhập
+  mật khẩu hiện tại; `UPDATE users … WHERE password_hash = <hash cũ>` để 2 request đổi cùng lúc không đè nhau.
 - Chống dò mật khẩu: rate limit, thông báo lỗi chung chung ("sai email hoặc mật khẩu").
 - Có thể chuyển giới hạn đơn sang cách B (cột đếm trong `users`).
 
@@ -938,8 +978,11 @@ npm run db:reset                        # xóa sạch + migrate + seed (dev)
 
 # Thử API bằng tay
 curl http://127.0.0.1:3000/api/events
+# Đăng nhập, rồi chép giá trị __Host-sid trong dòng Set-Cookie để dùng ở các lệnh sau
+curl -i -X POST http://127.0.0.1:3000/api/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"an@example.com","password":"<mật khẩu của bạn>"}'
 curl -X POST http://127.0.0.1:3000/api/orders \
-  -H "Content-Type: application/json" -H "X-User-Id: 7" \
+  -H "Content-Type: application/json" -H "Cookie: __Host-sid=<token>" \
   -H "Idempotency-Key: $(uuidgen)" \
   -d '{"items":[{"ticket_type_id":2,"qty":2}]}'
 ```
