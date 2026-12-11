@@ -51,6 +51,13 @@
 > | **Code chính** | Nhả vé đơn quá hạn (`services/expiry.ts`); tiến trình `npm run worker` (`worker.ts`, `worker-loop.ts`); cổng giả thành tiến trình HTTP riêng (`npm run fake-gateway`, adapter `HttpGateway`); `PaymentGateway.retrieve/cancel`; migration 005; đối soát (`services/reconciliation.ts`); 213 test |
 > | Chuyển giao AI (tạm) | §6.14 đối soát; §9 bài học 15–16; bất biến 12 trong `AGENTS.md` |
 >
+> **Nhật ký ngày 2026-12-11**: đổi hướng đi, chưa có code
+>
+> | Loại | Nội dung |
+> | --- | --- |
+> | Đặc tả | Người dùng chọn làm **Phase 7 (frontend) trước Phase 6 (Redis)**. Thêm `docs/FRONTEND_PLAN.md` (tài liệu thiết kế, giữ lại): quy trình user flow → cấu trúc nội dung → wireframe → lớp nền → từng màn hình; bản nháp user flow, API còn thiếu, điểm chờ chốt. `Design.md` §10 (ghi chú), §12.2 |
+> | Chuyển giao AI (tạm) | `AGENTS.md`: phase hiện tại, bảng đọc file cho `web/*`; file này: §1.3, §4.2, §10 |
+>
 > Hash của các commit: **xem `git log`**. Tài liệu không ghi "đã/chưa commit" nữa vì chữ đó dễ cũ.
 > Xóa các file tạm **không** ảnh hưởng gì tới code.
 
@@ -64,7 +71,7 @@
 > **Đọc theo thứ tự:** §1 → §2 → §3 bắt buộc trước khi sửa bất cứ thứ gì.
 > §6 (các tình huống khó) là phần quan trọng nhất về tư duy.
 >
-> Cập nhật lần cuối: 2026-12-09 (hết phase 4: worker nhả vé + đối soát thanh toán).
+> Cập nhật lần cuối: 2026-12-11 (hết phase 5; đổi thứ tự: phase 7 frontend làm trước phase 6, xem `docs/FRONTEND_PLAN.md`).
 
 ---
 
@@ -129,6 +136,10 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 5 bước 5a: đổi mật khẩu (`POST /api/auth/password`), đăng xuất mọi thiết bị (`/logout-all`), phiên gắn `session_version`, hộp thư đi `email_outbox` (migration 009), 290 test | ✅ xong (§6.18) |
 | Phase 5 bước 5b: phiên bị vô hiệu do thay đổi bảo mật → `401 SESSION_REVOKED` (câu chung), 294 test | ✅ xong (§6.18) |
 | Phase 5 bước 4: chống dò mật khẩu (`api/src/auth/throttle.ts`, bảng `auth_attempts` migration 010), 429 + `Retry-After`, 307 test | ✅ xong (§6.19) |
+| **Đổi thứ tự (người dùng chọn 2026-12-11): Phase 7 frontend làm TRƯỚC Phase 6 Redis.** Kế hoạch: `docs/FRONTEND_PLAN.md` | |
+| Phase 7 bước 7.1: user flow + cấu trúc nội dung | 📝 bản nháp trong `docs/FRONTEND_PLAN.md` §3–§5, **chờ người dùng duyệt** |
+| Phase 7 bước 7.2 → 7.13 (wireframe, hạ tầng Nginx, lớp nền FE, các màn hình, lab XSS, header bảo mật, email, QR) | Chưa làm. **Chưa viết code FE khi wireframe chưa được duyệt** |
+| Phase 6 (Redis) | Chưa làm, làm sau Phase 7 |
 
 ### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
 Người dùng (quyết định ngày 2026-12-07): câu hỏi vụn về chi tiết code/DB **chậm và không còn phù hợp**.
@@ -285,6 +296,8 @@ và `reconcileStuckPayments()`: cùng tiến trình nên cùng một sổ, khôn
 ### 4.2 Cấu trúc thư mục
 ```
 Design.md                  đặc tả gốc + lộ trình
+docs/FRONTEND_PLAN.md      kế hoạch phase 7 (frontend): thứ tự bước, user flow, wireframe, điểm chờ chốt
+web/                       frontend (phase 7, CHƯA có; cấu trúc dự kiến: FRONTEND_PLAN.md §7)
 docker-compose.yml         Postgres (chỉ nghe 127.0.0.1)
 .env / .env.example        bí mật (KHÔNG commit) / mẫu
 db/migrations/NNN_*.sql    cấu trúc DB, chạy đúng 1 lần, theo thứ tự
@@ -1012,6 +1025,17 @@ Hoàn tiền tự động (`refund()`, trạng thái `refunded`): **phase 10**, 
   động + thư cảnh báo qua `email_outbox`. **Không khóa cứng** cả tài khoản. Đăng nhập đúng xóa bộ đếm của cặp đó.
   Bẫy: IP thật nằm sau proxy (`X-Forwarded-For` giả được) — chỉ tin header này khi biết chắc có proxy phía trước.
 - Có thể chuyển giới hạn đơn sang cách B (cột đếm trong `users`).
+
+### Phase 7 frontend (làm TRƯỚC Phase 6, người dùng chọn 2026-12-11)
+- Kế hoạch đầy đủ: **`docs/FRONTEND_PLAN.md`**. Thứ tự bắt buộc: 7.1 user flow + cấu trúc nội dung → 7.2 wireframe +
+  cây DOM + 5 trạng thái → 7.3 API còn thiếu → 7.4 Nginx → 7.5 lớp nền FE → 7.6 màn hình đầu tiên → các màn hình
+  còn lại → 7.10 lab XSS → 7.11 header bảo mật → 7.12 email → 7.13 QR.
+- Frontend **không** mang luật nghiệp vụ: giá, số vé, quyền vẫn do server quyết; kiểm tra form ở FE chỉ để báo lỗi sớm.
+- Bẫy đã thấy trước: đặt API sau Nginx mà không bật proxy tin cậy → mọi request mang IP của Nginx → chống dò mật khẩu
+  (đếm theo IP) khóa nhầm **mọi người**. Ngược lại tin `X-Forwarded-For` từ client → kẻ xấu đổi IP tùy ý.
+- Bẫy: "quay lại trang đang dở" sau đăng nhập chỉ nhận đường dẫn nội bộ `#/...` (chống open redirect).
+- Phòng lab XSS làm trên nhánh riêng `lab/...`, **không bao giờ merge vào `main`**.
+- Các điểm chưa chốt (Nginx hay Fastify phục vụ trang, JS thuần hay build, ai viết DOM...): FRONTEND_PLAN.md §10, phải hỏi.
 
 ### Phase 6–9
 - Redis: cache số vé còn lại (đường đọc), rate limit. Postgres vẫn là nguồn sự thật.

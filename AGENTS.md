@@ -29,6 +29,10 @@ theo bảng "Sửa file nào thì đọc mục nào" ở dưới. (OpenCode tự
   (vd trạng thái `pending`, Redis, hàng đợi) là **việc của phase sau**, không phải lỗi cần sửa.
 - **Chỉ làm phase hiện tại** (xem playbook §1.3). Không dựng trước thành phần của phase sau,
   không thêm tính năng ngoài yêu cầu.
+- **Phase hiện tại: Phase 7 (frontend), làm TRƯỚC Phase 6 (Redis)** — người dùng chọn 2026-12-11, ghi ở `Design.md` §12.2.
+  Kế hoạch, thứ tự bước và các điểm **chưa chốt**: `docs/FRONTEND_PLAN.md`. Đi đúng thứ tự: user flow + cấu trúc nội dung
+  → wireframe → (API còn thiếu) → Nginx → lớp nền FE → từng màn hình. **Chưa viết code frontend khi wireframe chưa được
+  người dùng duyệt.** Mọi bất biến và luật backend bên dưới giữ nguyên.
 - Trạng thái commit: **xem `git log`**, đừng tin chữ "chưa commit / đã commit" trong tài liệu.
 
 ## Người dùng
@@ -112,6 +116,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
+| `web/*` (frontend, phase 7) | `docs/FRONTEND_PLAN.md` (§2, §7, §8 bắt buộc), playbook §6.7, §6.8, §10 Phase 7 |
 
 ## Phân tích tác động (bắt buộc trước khi code thay đổi GHI dữ liệu)
 Áp dụng khi thay đổi có ghi DB (INSERT/UPDATE, trạng thái đơn, số vé, tiền, quyền).
@@ -197,3 +202,5 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `db/migrations/` | Cấu trúc DB (chỉ thêm file mới) |
 | `api/test/` | Test, chạy trên DB `ticket_seller_test` |
 | `api/test/helpers/auth.ts` | `asUser(7)`: tạo user + phiên thẳng trong DB, trả header cookie cho test |
+| `docs/FRONTEND_PLAN.md` | Kế hoạch phase 7: thứ tự bước, user flow, cấu trúc nội dung, API còn thiếu, điểm chờ chốt |
+| `web/` | Frontend (phase 7, **chưa có**) |

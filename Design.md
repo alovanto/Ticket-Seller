@@ -189,6 +189,9 @@ Làm từ dưới lên, mỗi phase thêm một mắt xích.
 9. **Hardening** — rate limit, chống bot, firewall.
 10. **(Mở rộng)** — cổng thanh toán thật, chọn ghế, trang quản trị.
 
+> **Điều chỉnh thứ tự (2026-12-11, người dùng chọn):** làm **Phase 7 (Frontend) trước Phase 6 (Redis)**.
+> Nội dung các phase giữ nguyên. Kế hoạch và thứ tự bước của Phase 7: `docs/FRONTEND_PLAN.md`. Lý do: §12.2.
+
 ## 11. Đánh đổi & câu hỏi cần quyết
 
 Những điểm cần bạn quyết trước khi mình phác code:
@@ -255,3 +258,5 @@ Quy tắc: mỗi dòng ghi phase, điều chỉnh gì, vì sao. Chỉ sửa ph�
 | 5 | Phiên bị vô hiệu do đổi mật khẩu / đăng xuất mọi thiết bị → `401 SESSION_REVOKED` với câu **chung** ("thay đổi bảo mật trên tài khoản"), khác `401 UNAUTHENTICATED` (chưa đăng nhập, hết hạn, tự đăng xuất) | Người dùng chọn báo lý do. Người cầm phiên vốn đã biết mình mất quyền (401), nên báo lý do không cho kẻ xấu thêm lợi thế; không nói đổi gì, lúc nào, ở máy nào |
 | 5 | Chống dò mật khẩu cài bằng bảng `auth_attempts` trong **Postgres** (migration 010), không Redis; bị chặn → `429 TOO_MANY_ATTEMPTS` + `Retry-After` ngay (server không ngủ); kiểm tra **trước** khi băm; ghi sổ (`pending`) **trước** rồi mới đếm; đếm theo email (cả email không tồn tại). Ngưỡng đọc từ env `AUTH_THROTTLE_*` | Chưa có Redis, lượng request nhỏ, một chỗ lưu dễ test; chuyển sang Redis khi cần. Ghi trước đếm sau để 100 request bắn cùng lúc không cùng lọt. Bảng chứa email + IP và tăng mãi: dọn sau ~30 ngày bằng lệnh quản trị (phase 9) |
 | 5 | Đăng ký email đã có → `409 EMAIL_TAKEN` (chấp nhận lộ "email này đã có tài khoản") | Người dùng chọn: chưa gửi được email (phase 7) nên chưa làm được kiểu "kiểm tra hộp thư". Dò hàng loạt sẽ chặn bằng giới hạn tần suất (phase 5 bước 4) |
+| 6–7 | **Đổi thứ tự: Phase 7 (Frontend SPA) làm trước Phase 6 (Redis).** Nội dung hai phase giữ nguyên. Kế hoạch Phase 7 ở `docs/FRONTEND_PLAN.md` | Người dùng chọn (2026-12-11). Lượng người dùng nhỏ, Postgres gánh tốt nên Redis chưa giải quyết vấn đề cụ thể nào; người dùng muốn sớm học phía trình duyệt (DOM, XSS, CSP, đọc JS như pentester) |
+| 7 | Frontend làm theo quy trình: **user flow + cấu trúc nội dung → wireframe (kèm cây DOM, 5 trạng thái mỗi màn hình) → bổ sung API còn thiếu → hạ tầng → lớp nền → từng màn hình**. Chưa viết code FE khi wireframe chưa được duyệt | Người dùng yêu cầu thiết kế trước khi code, giống backend làm bảng DB trước API. Làm user flow đã phát hiện API còn thiếu (danh sách đơn của tôi, tên sự kiện trong đơn) trước khi lỡ code giao diện |

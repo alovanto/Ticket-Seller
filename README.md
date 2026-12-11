@@ -42,6 +42,12 @@ npm run worker         # worker nền: nhả vé đơn quá hạn + đối soát
 Không chạy `fake-gateway` thì API vẫn chạy, nhưng mọi lần thanh toán sẽ nhận **202** (không liên lạc được
 cổng = chưa biết kết quả), y như khi cổng thật bị sự cố.
 
+## Lộ trình hiện tại
+
+Phase 0–5 (backend: danh mục, giữ chỗ, thanh toán giả lập, worker, tài khoản) đã xong. Đang làm **Phase 7: frontend**,
+làm **trước** Phase 6 (Redis) theo lựa chọn ngày 2026-12-11. Kế hoạch, thứ tự bước và các điểm chưa chốt:
+[`docs/FRONTEND_PLAN.md`](docs/FRONTEND_PLAN.md). Lộ trình gốc: `Design.md` §10.
+
 ## Các lệnh (chạy trong thư mục `api/`)
 
 | Lệnh | Làm gì |
