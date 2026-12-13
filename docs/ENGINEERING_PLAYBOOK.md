@@ -136,6 +136,7 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 5 bước 5a: đổi mật khẩu (`POST /api/auth/password`), đăng xuất mọi thiết bị (`/logout-all`), phiên gắn `session_version`, hộp thư đi `email_outbox` (migration 009), 290 test | ✅ xong (§6.18) |
 | Phase 5 bước 5b: phiên bị vô hiệu do thay đổi bảo mật → `401 SESSION_REVOKED` (câu chung), 294 test | ✅ xong (§6.18) |
 | Phase 5 bước 4: chống dò mật khẩu (`api/src/auth/throttle.ts`, bảng `auth_attempts` migration 010), 429 + `Retry-After`, 307 test | ✅ xong (§6.19) |
+| **Phase 5 đóng** (2026-12-10). Giữ cách A cho giới hạn đơn giữ (không làm cột đếm `active_holds`, xem Design §12) | ✅ |
 | **Đổi thứ tự (người dùng chọn 2026-12-11): Phase 7 frontend làm TRƯỚC Phase 6 Redis.** Kế hoạch: `docs/FRONTEND_PLAN.md` | |
 | Phase 7 bước 7.1: user flow + cấu trúc nội dung | 📝 bản nháp trong `docs/FRONTEND_PLAN.md` §3–§5, **chờ người dùng duyệt** |
 | Phase 7 bước 7.2 → 7.13 (wireframe, hạ tầng Nginx, lớp nền FE, các màn hình, lab XSS, header bảo mật, email, QR) | Chưa làm. **Chưa viết code FE khi wireframe chưa được duyệt** |
@@ -586,7 +587,7 @@ t2  tất cả 0 < 2 → tạo đơn            → 10 đơn
 | Cách | Ưu | Nhược | Chọn |
 | --- | --- | --- | --- |
 | A. Khóa theo user rồi mới đếm | Đơn giản, đúng, dùng ngay được | Các request của cùng user phải xếp hàng (chấp nhận được) | ✅ |
-| B. Cột đếm `users.active_holds` + `UPDATE … WHERE active_holds < N` | Nhanh, cùng khuôn với §6.1 | Chưa có bảng users; phải nhớ giảm đúng mọi chỗ | Cân nhắc ở phase 5 |
+| B. Cột đếm `users.active_holds` + `UPDATE … WHERE active_holds < N` | Nhanh, cùng khuôn với §6.1 | Phải nhớ giảm đúng mọi chỗ đơn rời `held`; đơn hết hạn chỉ được trừ khi worker chạy | ✗ (phase 5 quyết giữ A) |
 | C. Mức cô lập SERIALIZABLE | DB tự phát hiện | Phải tự thử lại khi gặp lỗi 40001, khó hiểu | ✗ |
 | D. Rate limit (Redis, Nginx) | Chặn ở cửa | Chỉ là lớp bổ sung, không thay luật nghiệp vụ | Phase 6, 9 |
 
