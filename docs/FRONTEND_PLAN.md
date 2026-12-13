@@ -16,8 +16,10 @@
 | 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6) | ⏳ Chưa làm. Chỉ làm sau khi 7.1 được duyệt |
 | 7.3 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
+**Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
+
 **Luật cho AI agent / người tiếp tục:** đi **đúng thứ tự** ở §2. **Chưa được viết code frontend** khi wireframe
-(7.2) chưa được người dùng duyệt. Các điểm ở §10 là **chưa chốt**: phải hỏi người dùng, không tự quyết.
+(7.2) chưa được người dùng duyệt. Các điểm ở §10 **còn ghi "chờ"** thì phải hỏi người dùng, không tự quyết.
 
 ---
 
@@ -126,8 +128,14 @@ Tài khoản ── Đổi mật khẩu ──► 204 ──► "Đã đổi, c�
 | 2 | Đơn không kèm **tên sự kiện** | Tải lại trang thanh toán thì không biết đang trả cho sự kiện nào | Thêm `event_id`, `event_name` vào đơn. **Bắt buộc** |
 | 3 | Danh sách sự kiện **không có giá** | Thẻ sự kiện không hiện "Từ … đ" | Thêm `min_price`. Tùy chọn |
 | 4 | Danh sách thẻ thanh toán giả | FE phải ghi cứng `pm_card_visa`… | Chấp nhận ghi cứng (chỉ là cổng giả) |
+| 5 | Đơn không kèm **trạng thái lần thanh toán mới nhất** (phát hiện 2026-12-13) | Sau `202`, FE hỏi lại `GET /api/orders/:id` chỉ thấy đơn `held`: không phân biệt được "đang xác nhận" với "đối soát đã kết luận `failed`, hãy thử thẻ khác" → màn hình treo "Đang xác nhận…" mãi | Đơn trả kèm `latest_payment: { status, failure_code } \| null`. **Bắt buộc** |
 
-Cả 3 mục đầu chỉ **đọc** dữ liệu; vẫn phải có test, giữ luật lọc theo `user_id` (đơn người khác → 404).
+Mục 1, 2, 3, 5 chỉ **đọc** dữ liệu; vẫn phải có test, giữ luật lọc theo `user_id` (đơn người khác → 404).
+
+**Trạng thái màn hình phát sinh từ backend (phát hiện 2026-12-13):** đồng hồ đếm ngược về 0 nhưng đơn có payment
+`processing` thì worker **cố ý không nhả vé** (tiền có thể đã bị trừ), đơn vẫn `held`. Màn hình thanh toán **không**
+được báo "Giữ chỗ đã hết hạn" lúc đó, mà báo "Hết giờ giữ chỗ, thanh toán của bạn đang được xác nhận". Chỉ báo hết hạn
+khi server trả `status = expired`. Luật chung: FE không tự kết luận trạng thái từ đồng hồ, chỉ từ server.
 
 ## 6. Wireframe (bước 7.2, chưa làm)
 
@@ -210,13 +218,140 @@ script khai thác tự động: prototype pollution (hàm `merge`), SQLi do ghé
 Trước mắt: **danh sách kiểm tra bằng tay** cho từng màn hình (đủ 5 trạng thái + mọi mã lỗi ở §3).
 Tự động bằng trình duyệt thật (vd Playwright) cần cài thư viện: **hỏi người dùng trước**.
 
-## 10. Điểm chờ người dùng chốt (không tự quyết)
+## 10. Điểm chốt với người dùng
 
-1. Duyệt user flow (§3) và cấu trúc nội dung (§4).
-2. Bổ sung API §5: mục 1, 2 (đề xuất: có), mục 3 (tùy chọn).
-3. Phục vụ trang bằng **Nginx** (đề xuất, đúng `Design.md` §3) hay Fastify tự phục vụ (`@fastify/static`).
-4. **JS thuần, không bước build** (đề xuất: code trong DevTools đúng y code đã viết) hay TypeScript + bundler.
-5. Ai viết DOM: (A) AI viết, người dùng đọc; (B) AI dựng khung + `api.js`, người dùng viết phần hiển thị;
-   (C) người dùng viết hết. Đề xuất: **A cho 1–2 màn hình đầu, sau đó B**.
-6. Test giao diện: bằng tay trước (đề xuất), tự động sau.
-7. Phong cách giao diện (người dùng có thể gửi ảnh tham khảo).
+| # | Điểm | Trạng thái |
+| --- | --- | --- |
+| 1 | Duyệt user flow (§3) và cấu trúc nội dung (§4) | ⏳ chờ (việc 7.1.1 → 7.1.5 ở §11) |
+| 2 | Bổ sung API §5: mục 1, 2, 5 (đề xuất: có), mục 3 (tùy chọn) | ⏳ chờ (việc 7.1.4) |
+| 3 | Phục vụ trang: **Nginx đứng trước** (file tĩnh + chuyển `/api` vào Fastify) | ✅ chốt 2026-12-13 |
+| 4 | **JS thuần (ES modules), không bước build, kiểm tra kiểu bằng `// @ts-check` + JSDoc** với `tsc` đã có trong `api/` | ✅ chốt 2026-12-13 |
+| 5 | Ai viết DOM: (A) AI viết, người dùng đọc; (B) AI dựng khung + `api.js`, người dùng viết phần hiển thị; (C) người dùng viết hết. Đề xuất: **A cho 1–2 màn hình đầu, sau đó B** | ⏳ chờ (hỏi trước việc 7.5.1) |
+| 6 | Test giao diện: bằng tay trước (đề xuất), tự động sau | ⏳ chờ |
+| 7 | Phong cách giao diện (người dùng có thể gửi ảnh tham khảo) | ⏳ chờ (hỏi ở việc 7.2.1) |
+| 8 | Thanh toán `202` → FE **hỏi lại theo chu kỳ (polling)**, không WebSocket/SSE | ✅ chốt 2026-12-13 |
+
+Lý do của 3, 4, 8: `Design.md` §12.2.
+
+## 11. Danh sách việc nhỏ (làm lần lượt từ trên xuống)
+
+**Cách dùng:** mỗi lần chỉ làm **một** việc. Xong việc nào thì đổi `⬜` thành `✅` (kèm ngày). Mỗi việc có cột
+**"Xong khi"**: chưa thấy đúng điều đó thì chưa sang việc sau. Một việc thường mất 10–40 phút.
+**Ai:** *Bạn* = người dùng tự làm · *AI* = AI làm, người dùng xem lại · *Cùng* = AI hướng dẫn, người dùng gõ / bấm.
+Các nhóm 7.10 → 7.13 mới chia thô; sẽ chia nhỏ tiếp trước khi bắt đầu nhóm đó.
+**Commit:** gom theo nhóm (cuối mỗi nhóm có việc "chốt nhóm"), chỉ khi người dùng bảo.
+
+### Nhóm 7.1: Duyệt user flow và nội dung (chỉ đọc, chưa code)
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.1.1 | Đọc luồng A (khám phá) và luồng B (mua vé) ở §3 | Bạn | Ghi được góp ý, hoặc nói "ổn" |
+| ⬜ | 7.1.2 | Đọc luồng C (tài khoản), D (vé) và "luật chung mọi màn hình" ở §3 | Bạn | Như trên |
+| ⬜ | 7.1.3 | Đọc bảng cấu trúc nội dung §4: mỗi màn hình hiện gì, lấy từ API nào | Bạn | Như trên |
+| ⬜ | 7.1.4 | Chốt các API còn thiếu §5 (mục 1, 2, 5 bắt buộc; mục 3 tùy chọn) | Bạn | §10 điểm 2 thành ✅ |
+| ⬜ | 7.1.5 | AI sửa §3–§5 theo góp ý; bạn duyệt lần cuối | AI → Bạn | §10 điểm 1 thành ✅, §0 dòng 7.1 thành ✅ |
+
+### Nhóm 7.2: Wireframe, mỗi màn hình một việc (AI vẽ thành artifact, bạn duyệt)
+
+Mỗi màn hình gồm: khung bằng ký tự, cây DOM, 5 trạng thái (đang tải · rỗng · lỗi · có dữ liệu · không có quyền),
+bảng mã lỗi → câu hiển thị.
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.2.1 | Khung chung: thanh điều hướng, vùng thông báo nổi, cách hiển thị "đang tải" / "lỗi" dùng chung. Chốt phong cách (§10 điểm 7) | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.2 | Trang chủ (danh sách sự kiện) | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.3 | Chi tiết sự kiện (bảng loại vé, ô số lượng, tổng tạm tính, nút Giữ chỗ) | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.4 | Đăng nhập, Đăng ký (gồm 429 "thử lại sau N giây") | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.5 | Thanh toán: đồng hồ, 201 / 202 / 402, "hết giờ nhưng đang xác nhận" (§5) | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.6 | Vé của tôi + Đơn của tôi | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.7 | Tài khoản (đổi mật khẩu, đăng xuất mọi thiết bị, `SESSION_REVOKED`) | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.8 | Chốt nhóm: ghi wireframe vào §6, bảng tổng mã lỗi → câu hiển thị | AI → Bạn | §0 dòng 7.2 thành ✅. **Từ đây mới được viết code FE** |
+
+### Nhóm 7.3: API còn thiếu (backend, chỉ đọc, mỗi API một việc)
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.3.1 | `GET /api/orders`: đơn của người gọi, mới nhất trước, có giới hạn số dòng | AI | Test: chỉ thấy đơn của mình, chưa đăng nhập → 401. `npm run check` đạt |
+| ⬜ | 7.3.2 | Đơn trả kèm `event_id`, `event_name` (cả `GET /api/orders/:id` và danh sách) | AI | Test đạt; schema response có trường mới |
+| ⬜ | 7.3.3 | Đơn trả kèm `latest_payment` (§5 mục 5) | AI | Test: sau đối soát `failed`, đơn vẫn `held` nhưng `latest_payment.status = failed` |
+| ⬜ | 7.3.4 | (Tùy chọn, nếu 7.1.4 chọn) `min_price` trong danh sách sự kiện | AI | Test đạt |
+| ⬜ | 7.3.5 | Bạn tự gọi thử các API mới bằng `curl` theo hướng dẫn | Cùng | Bạn thấy đúng JSON như wireframe cần |
+| ⬜ | 7.3.6 | Chốt nhóm: README, playbook | AI | `npm run check` "✔ Tất cả đạt." |
+
+### Nhóm 7.4: Nginx đứng trước (hạ tầng)
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.4.1 | Tạo `web/index.html` chỉ có chữ "Hello" | Bạn | File tồn tại |
+| ⬜ | 7.4.2 | Thêm service `nginx` vào `docker-compose.yml` (image ghim phiên bản, chỉ nghe `127.0.0.1:8080`), chỉ phục vụ `web/` | AI → Cùng chạy | Mở `http://localhost:8080` thấy "Hello" |
+| ⬜ | 7.4.3 | Nối `/api/` từ Nginx vào Fastify (bẫy mạng Docker: `127.0.0.1` trong container không phải máy mình). Thử, rồi trình bày cách nối để bạn chọn. **Không** mở API ra `0.0.0.0` | AI → Bạn chọn | Gọi `http://localhost:8080/api/events` nhận được **phản hồi của Fastify** (dự kiến là 400 `INVALID_HOST`: đúng, đó là bẫy ở việc sau) |
+| ⬜ | 7.4.4 | Bẫy Host/Origin: thêm `localhost:8080` vào `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` (`.env.example`, README) | AI | `/api/events` qua 8080 trả 200; POST từ Origin lạ vẫn 403 (test) |
+| ⬜ | 7.4.5 | Bẫy IP thật: Fastify chỉ tin header IP khi request đến từ Nginx; Nginx **ghi đè** `X-Forwarded-For` | AI | Test: client tự gửi `X-Forwarded-For` giả → bị bỏ qua; chống dò mật khẩu đếm đúng IP |
+| ⬜ | 7.4.6 | Kiểm tra bằng tay qua DevTools (tab Network): request đi qua 8080, đăng nhập được, cookie có `HttpOnly` | Cùng | Bạn tự thấy cả 3 điều |
+| ⬜ | 7.4.7 | Chốt nhóm: README (lệnh bật Nginx), playbook | AI | `npm run check` đạt |
+
+### Nhóm 7.5: Lớp nền frontend (mỗi file một việc)
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.5.0 | Hỏi §10 điểm 5 (ai viết DOM) | Bạn | §10 điểm 5 thành ✅ |
+| ⬜ | 7.5.1 | Cấu hình `@ts-check` cho `web/` + đưa vào `npm run check`, kèm bước **quét `innerHTML`/`eval`…** trong `web/` | AI | Cố tình viết sai kiểu → check đỏ; cố tình thêm `innerHTML` → check đỏ |
+| ⬜ | 7.5.2 | `index.html` + `css/style.css` (biến màu, chữ, khoảng cách) | theo §10.5 | Trang trắng có khung, F5 không lỗi Console |
+| ⬜ | 7.5.3 | `js/dom.js`: hàm tạo thẻ an toàn (chỉ `textContent`) | theo §10.5 | Thử đưa chuỗi `<img src=x onerror=alert(1)>` vào → hiện ra **chữ**, không chạy |
+| ⬜ | 7.5.4 | `js/format.js`: tiền VND, ngày giờ Việt Nam | theo §10.5 | `1500000` → "1.500.000 ₫"; giờ đúng múi Việt Nam |
+| ⬜ | 7.5.5 | `js/api.js`: nơi duy nhất gọi `fetch`; lỗi chung 401 / 429 / 503; gắn `Idempotency-Key` | theo §10.5 | Gọi `/api/events` in ra Console; tắt API → nhận lỗi gọn, không văng |
+| ⬜ | 7.5.6 | `js/router.js`: `#/...` → hàm vẽ màn hình; đường lạ → trang 404 | theo §10.5 | Gõ `#/abc` thấy trang 404 |
+| ⬜ | 7.5.7 | `js/state.js`: ai đang đăng nhập (gọi `/api/auth/me`) | theo §10.5 | Console in ra user hoặc "chưa đăng nhập" |
+| ⬜ | 7.5.8 | Thanh điều hướng (header) | theo §10.5 | Hiện đúng "Đăng nhập" hoặc email |
+| ⬜ | 7.5.9 | Chốt nhóm | AI | `npm run check` đạt |
+
+### Nhóm 7.6: Màn hình đầu tiên chạy xuyên suốt
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.6.1 | Trang chủ: gọi API, vẽ thẻ sự kiện | theo §10.5 | Thấy đúng các sự kiện trong DB |
+| ⬜ | 7.6.2 | Trang chủ: 4 trạng thái còn lại (đang tải, rỗng, lỗi) | Cùng | Tắt API → thấy thông báo lỗi; mạng chậm (DevTools) → thấy "đang tải" |
+| ⬜ | 7.6.3 | Chi tiết sự kiện: thông tin + bảng loại vé; id lạ → 404 | theo §10.5 | `#/events/999999` thấy "Không tìm thấy sự kiện" |
+| ⬜ | 7.6.4 | Ô chọn số lượng + tổng tạm tính (chưa giữ chỗ) | theo §10.5 | Tổng đổi khi đổi số lượng; không quá 10 |
+| ⬜ | 7.6.5 | Kiểm tra bằng tay theo danh sách + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |
+
+### Nhóm 7.7: Đăng nhập, đăng ký
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.7.1 | Form đăng nhập; sai → "Sai email hoặc mật khẩu" | theo §10.5 | Đăng nhập được, header đổi sang email |
+| ⬜ | 7.7.2 | 429 → "Thử lại sau N giây" (đọc `Retry-After`) | theo §10.5 | Sai nhiều lần thấy đếm giây |
+| ⬜ | 7.7.3 | Form đăng ký; 201 → tự đăng nhập; 409, 400 hiện dưới ô nhập | theo §10.5 | Đăng ký xong vào luôn |
+| ⬜ | 7.7.4 | "Quay lại trang đang dở" chỉ nhận đường `#/...` (chống open redirect) | theo §10.5 | Thử `next=https://example.com` → bị bỏ qua, về trang chủ |
+| ⬜ | 7.7.5 | Đăng xuất; mọi 401 → về Đăng nhập | theo §10.5 | Đăng xuất ở tab khác → tab này về Đăng nhập khi bấm gì đó |
+
+### Nhóm 7.8: Giữ chỗ và thanh toán
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.8.1 | Nút Giữ chỗ: sinh `Idempotency-Key` lúc bấm, khóa nút khi đang gửi | theo §10.5 | Bấm nhanh 2 lần → chỉ 1 đơn trong DB |
+| ⬜ | 7.8.2 | Các lỗi 409 (`SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`) | theo §10.5 | Mỗi lỗi hiện đúng câu |
+| ⬜ | 7.8.3 | Trang thanh toán: tên sự kiện, dòng vé, tổng | theo §10.5 | Tải lại trang vẫn đủ thông tin |
+| ⬜ | 7.8.4 | Đồng hồ đếm ngược theo `expires_at` **của server** | theo §10.5 | Chỉnh giờ máy tính sai → đồng hồ vẫn đúng |
+| ⬜ | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công |
+| ⬜ | 7.8.6 | 202 → "Đang xác nhận…" + polling `latest_payment` | Cùng | Tắt cổng giả → 202; bật lại + worker → tự chuyển thành công hoặc thất bại |
+| ⬜ | 7.8.7 | Hết giờ: `expired` → "Hết hạn"; còn `processing` → "đang xác nhận" (§5) | Cùng | Thử cả 2 tình huống |
+| ⬜ | 7.8.8 | Kiểm tra bằng tay + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |
+
+### Nhóm 7.9: Vé của tôi và Tài khoản
+
+| | Mã | Việc | Ai | Xong khi |
+| --- | --- | --- | --- | --- |
+| ⬜ | 7.9.1 | Vé của tôi, nhóm theo sự kiện | theo §10.5 | Thấy vé vừa mua |
+| ⬜ | 7.9.2 | Đơn của tôi (đơn đang giữ → link sang thanh toán) | theo §10.5 | Đóng tab rồi vẫn tìm lại được đơn |
+| ⬜ | 7.9.3 | Đổi mật khẩu | theo §10.5 | Tab khác (phiên cũ) → "Bạn đã bị đăng xuất do thay đổi bảo mật" |
+| ⬜ | 7.9.4 | Đăng xuất mọi thiết bị + chốt nhóm | theo §10.5 | Như trên; `npm run check` đạt |
+
+### Nhóm 7.10 → 7.13 (chia thô, sẽ chia nhỏ trước khi làm)
+
+| | Mã | Việc |
+| --- | --- | --- |
+| ⬜ | 7.10 | Lab XSS trên nhánh `lab/xss` (không merge): tự cài `innerHTML` → tấn công qua tên sự kiện, email, `#...` → thấy cookie `HttpOnly` vẫn không đọc được → vá |
+| ⬜ | 7.11 | Header bảo mật (CSP, chống iframe, `nosniff`, `Referrer-Policy`) + trang "kẻ xấu" ở cổng khác thử CSRF, clickjacking |
+| ⬜ | 7.12 | Gửi email: Mailpit + worker đọc `email_outbox` |
+| ⬜ | 7.13 | Vé + QR có chữ ký |
