@@ -173,22 +173,25 @@ Mục 1, 2, 3, 5 chỉ **đọc** dữ liệu; vẫn phải có test, giữ lu�
 được báo "Giữ chỗ đã hết hạn" lúc đó, mà báo "Hết giờ giữ chỗ, thanh toán của bạn đang được xác nhận". Chỉ báo hết hạn
 khi server trả `status = expired`. Luật chung: FE không tự kết luận trạng thái từ đồng hồ, chỉ từ server.
 
-## 6. Wireframe (bước 7.2, chưa làm)
+## 6. Wireframe (bước 7.2): đã duyệt, nằm trong repo
 
-Mỗi màn hình sẽ có đủ 4 phần:
-1. **Khung xương** bằng ký tự (chưa màu sắc).
-2. **Cây DOM** tương ứng (thẻ nào, dữ liệu nào vào đâu) để lúc viết code không phải nghĩ lại.
-3. **5 trạng thái:** đang tải · rỗng · lỗi · có dữ liệu · không có quyền.
-4. **Mã lỗi API → câu hiển thị.**
+**Bản vẽ: `docs/wireframes/`** (7 file HTML tĩnh, mở bằng trình duyệt; mục lục + **danh sách tự kiểm tra**
+trong `docs/wireframes/README.md`). Đây là nguồn sự thật về giao diện cho người và AI agent: code trong `web/`
+phải khớp nội dung bản vẽ. Bản gốc vẽ trên canvas artifact riêng tư của chủ repo; bản trong repo là bản chính thức
+(chép 2026-12-15). Mỗi màn hình có: khung xương, cây DOM, dữ liệu từ API, 5 trạng thái, bảng mã lỗi → câu hiển thị,
+luật riêng, "cố ý chưa làm".
 
-Ví dụ một khối (minh họa cách vẽ):
-```
-┌─────────────────────────────┐        div.event-card
-│ Rock Night 2026             │         ├─ h2   tên sự kiện      ← textContent
-│ Mỹ Đình · 20:00 08/01/2027  │         ├─ p    địa điểm · giờ   ← đổi sang giờ VN
-│                 [Xem vé →]  │         └─ a    "Xem vé →"       ← href = #/events/{id}
-└─────────────────────────────┘
-```
+**Luật đã chốt khi vẽ (tóm tắt, chi tiết trong từng file):**
+
+| Màn hình | Luật |
+| --- | --- |
+| Mọi màn hình | Câu hiển thị do FE viết theo `error.code`; `GET /api/auth/me` trả 401 = khách (không chuyển trang); "đang tải" chỉ hiện sau 300 ms; thông báo thành công tự ẩn 5 giây, thông báo lỗi phải bấm đóng; nút cao ≥ 44px |
+| Trang chủ | Danh sách dạng hàng, không ảnh, **không** hiện số vé; `min_price` null → "Chưa có giá"; không tìm kiếm / lọc / phân trang (chưa cần) |
+| Chi tiết sự kiện | Nút − / +; "+" tắt khi bằng số còn lại hoặc tổng 10 vé; tạm tính chỉ để hiển thị; số vé tự cập nhật mỗi 30 giây ± ngẫu nhiên **chỉ khi tab đang mở**, cập nhật ngay khi quay lại tab; `SOLD_OUT` → tải lại số vé, giảm số đã chọn |
+| Đăng nhập, Đăng ký | `form method="post"`; **không** `maxlength` ô mật khẩu; `autocomplete` đúng (`username`, `current-password`, `new-password`); không ô nhập lại mật khẩu, không luật chữ hoa/số; `next` chỉ nhận mẫu `#/[A-Za-z0-9/_-]*`; đăng ký xong tự gọi `/login` |
+| Thanh toán | Máy trạng thái 6 bộ mặt chọn từ `order.status` + `latest_payment` + giờ hết hạn; đồng hồ trừ độ lệch lấy từ header `Date`; về 0 thì hỏi lại server, không tự báo hết hạn; polling 3 giây (30 giây đầu) rồi 10 giây, ngừng khi tab ẩn; mất mạng → gửi lại **cùng** mã, 402 → mã **mới** |
+| Đơn, Vé của tôi | Đơn: phân trang con trỏ 20 đơn, nút "Xem thêm"; trạng thái đơn dùng chung một hàm với trang thanh toán. Vé: nhóm theo sự kiện; **mã vé che mặc định** (bearer credential), không nằm trên URL, không lưu `localStorage` |
+| Tài khoản | Đổi mật khẩu phải nhập mật khẩu hiện tại; đăng xuất mọi thiết bị có khung xác nhận ngay dưới nút; chưa làm: đổi email, danh sách thiết bị, 2FA |
 
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
@@ -291,8 +294,7 @@ Các nhóm 7.10 → 7.13 mới chia thô; sẽ chia nhỏ tiếp trước khi b�
 
 ### Nhóm 7.2: Wireframe, mỗi màn hình một việc (AI vẽ thành artifact, bạn duyệt)
 
-Bản vẽ nằm trên canvas artifact "Wireframe Ticket Seller" (https://claude.ai/artifact/Nbo5ssMWReeesqdUESX5vV,
-riêng tư của chủ repo); khi duyệt xong nhóm 7.2 sẽ chép phần chốt vào §6 để repo tự đủ.
+Bản vẽ đã duyệt: `docs/wireframes/` (xem §6). Canvas gốc (riêng tư): https://claude.ai/artifact/Nbo5ssMWReeesqdUESX5vV
 Mỗi màn hình gồm: khung bằng ký tự, cây DOM, 5 trạng thái (đang tải · rỗng · lỗi · có dữ liệu · không có quyền),
 bảng mã lỗi → câu hiển thị.
 
@@ -306,7 +308,7 @@ bảng mã lỗi → câu hiển thị.
 | ✅ 2026-12-15 | 7.2.6 | Vé của tôi + Đơn của tôi | AI → Bạn | Bạn duyệt |
 | ✅ 2026-12-15 | 7.2.7 | Tài khoản (đổi mật khẩu, đăng xuất mọi thiết bị, `SESSION_REVOKED`) | AI → Bạn | Bạn duyệt |
 | ⬜ | 7.2.9 | **Mockup có màu** trang chi tiết sự kiện: 2–3 hướng thị giác (font, màu, nhịp khoảng cách) trên nền Pico.css, tránh kiểu giao diện AI quen thuộc (nền gradient tím, thẻ bo tròn đổ bóng, emoji) | AI → Bạn | Bạn chọn một hướng; ghi biến màu/chữ vào §7 |
-| ⬜ | 7.2.8 | Chốt nhóm: ghi wireframe vào §6, bảng tổng mã lỗi → câu hiển thị | AI → Bạn | §0 dòng 7.2 thành ✅. **Từ đây mới được viết code FE** |
+| ✅ 2026-12-15 | 7.2.8 | Chốt nhóm: ghi wireframe vào §6, bảng tổng mã lỗi → câu hiển thị | AI → Bạn | §0 dòng 7.2 thành ✅. **Từ đây mới được viết code FE** |
 
 ### Nhóm 7.3: API còn thiếu (backend, chỉ đọc, mỗi API một việc)
 

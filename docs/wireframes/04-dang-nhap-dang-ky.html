@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 7.2.4 Đăng nhập, Đăng ký</title>
+<!--
+  WIREFRAME (bản khung xương, chưa màu) của Phase 7, đã được người dùng duyệt.
+  Đây là BẢN VẼ để đọc, không phải code giao diện thật: không chép HTML/CSS ở đây vào web/.
+  Code trong web/ phải khớp NỘI DUNG của bản vẽ: bố cục, cây DOM, 5 trạng thái, bảng lỗi → câu hiển thị.
+  Nguồn: canvas "Wireframe Ticket Seller" (artifact riêng tư), chép vào repo ngày 2026-12-15.
+  Sửa thiết kế: sửa file này + ghi lý do vào docs/FRONTEND_PLAN.md §6. Mục lục: README.md cùng thư mục.
+-->
+<style>
+body{margin:0}
+a{color:#1d1d1b}a:hover{color:#000}
+pre{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #f4f4f2; color: #1d1d1b; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Phase 7 · Wireframe · việc 7.2.4 · URL #/login, #/register</div>
+<h1 style="margin: 0; font: 600 44px/1.1 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em">Đăng nhập và Đăng ký</h1>
+<p style="margin: 0; max-width: 880px; color: #3d3d39">Hai form nhỏ ở giữa trang, giống nhau trên máy tính và điện thoại. Mọi luật mật khẩu và chống dò nằm ở server; form chỉ báo lỗi sớm và hiển thị đúng câu.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">1. Đăng nhập</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font: 600 22px/1.2 'Space Grotesk', system-ui, sans-serif">Đăng nhập</h3>
+<div style="border: 1px solid #b8b8b2; background: #fafaf8; padding: 8px 10px; font-size: 13px">Đăng nhập để tiếp tục giữ chỗ.</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="li-email" style="font-weight: 600">Email</label>
+<input id="li-email" type="email" placeholder="ban@example.com" style="font: inherit; border: 2px solid #1d1d1b; padding: 10px; min-height: 44px; box-sizing: border-box">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="li-pass" style="font-weight: 600">Mật khẩu</label>
+<div style="display: flex"><input id="li-pass" type="password" style="font: inherit; border: 2px solid #1d1d1b; padding: 10px; min-height: 44px; box-sizing: border-box; flex-grow: 1; min-width: 0"><button style="font: inherit; border: 2px solid #1d1d1b; border-left: 0; background: #fff; padding: 0 12px">Hiện</button></div>
+</div>
+<button style="font: 600 15px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 12px; min-height: 48px">Đăng nhập</button>
+<div style="font-size: 13px">Chưa có tài khoản? <a href="#">Đăng ký</a></div>
+</div>
+<div style="font-size: 13px; color: #55554f">Dòng xám trên cùng chỉ hiện khi bị chuyển tới từ một trang cần đăng nhập.</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">2. Hai lỗi của Đăng nhập</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Sai thông tin (401)</div>
+<div role="alert" style="border: 4px double #1d1d1b; padding: 8px 10px">Sai email hoặc mật khẩu.</div>
+<div style="font-size: 13px; color: #55554f">Một câu chung, không nói sai cái nào. Ô mật khẩu được xóa trắng, email giữ nguyên.</div>
+</div>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Thử quá nhiều lần (429)</div>
+<div role="alert" style="border: 4px double #1d1d1b; padding: 8px 10px">Bạn đã thử quá nhiều lần. Vui lòng chờ một chút.</div>
+<button disabled style="font: 600 15px Inter, sans-serif; border: 2px solid #8a8a85; background: #e6e6e1; color: #3d3d39; padding: 12px; min-height: 48px">Thử lại sau 42 giây</button>
+<div style="font-size: 13px; color: #55554f">Số giây đọc từ header Retry-After, đếm lùi, hết giờ thì nút bật lại. Không nói "tài khoản bị khóa".</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">3. Đăng ký</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font: 600 22px/1.2 'Space Grotesk', system-ui, sans-serif">Tạo tài khoản</h3>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="rg-email" style="font-weight: 600">Email</label>
+<input id="rg-email" type="email" style="font: inherit; border: 2px solid #1d1d1b; padding: 10px; min-height: 44px; box-sizing: border-box">
+<div style="font-size: 13px">Email này đã có tài khoản. <a href="#">Đăng nhập</a></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="rg-pass" style="font-weight: 600">Mật khẩu</label>
+<div style="display: flex"><input id="rg-pass" type="password" style="font: inherit; border: 2px solid #1d1d1b; padding: 10px; min-height: 44px; box-sizing: border-box; flex-grow: 1; min-width: 0"><button style="font: inherit; border: 2px solid #1d1d1b; border-left: 0; background: #fff; padding: 0 12px">Hiện</button></div>
+<div style="font-size: 13px; color: #3d3d39">12 đến 128 ký tự. Nên dùng một câu dài dễ nhớ, ví dụ ba bốn từ ghép lại.</div>
+</div>
+<button style="font: 600 15px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 12px; min-height: 48px">Tạo tài khoản</button>
+<div style="font-size: 13px">Đã có tài khoản? <a href="#">Đăng nhập</a></div>
+</div>
+<div style="font-size: 13px; color: #55554f">Không có ô "nhập lại mật khẩu" (đã có nút Hiện) và không bắt chữ hoa, số, ký tự đặc biệt: theo NIST SP 800-63B, độ dài quan trọng hơn.</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">4. Cây DOM</h2>
+<pre style="background: #fff; border: 1px solid #b8b8b2; padding: 16px">main#app
+ └─ section.auth
+     ├─ h1  "Đăng nhập"
+     ├─ p.notice   ← chỉ khi có ?next
+     └─ form  method="post"  novalidate
+         ├─ label for="email" · input#email
+         │     type="email"  autocomplete="username"
+         │     maxlength="320"  required
+         ├─ label for="password" · input#password
+         │     type="password"
+         │     autocomplete="current-password"   (đăng ký: new-password)
+         │     KHÔNG đặt maxlength
+         ├─ button type="button"  "Hiện"  aria-pressed
+         ├─ p.form-error  role="alert"
+         └─ button type="submit"  "Đăng nhập"
+
+method="post": lỡ JS lỗi, trình duyệt gửi form
+theo kiểu mặc định → nếu là GET, mật khẩu nằm trên URL,
+vào lịch sử trình duyệt và log máy chủ. POST thì không.
+autocomplete: để trình quản lý mật khẩu điền đúng ô.</pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">5. Luật quan trọng</h2>
+<div style="display: flex; flex-direction: column; gap: 10px; color: #3d3d39">
+<div><b>Không đặt maxlength cho ô mật khẩu.</b> Trình duyệt sẽ lặng lẽ cắt bớt mật khẩu dán vào: người dùng tưởng đặt 150 ký tự nhưng thật ra chỉ lưu 128, lần sau không đăng nhập được. Để server trả PASSWORD_TOO_LONG rồi báo rõ.</div>
+<div><b>Quay lại trang đang dở (chống open redirect).</b> URL dạng #/login?next=… Chỉ nhận next khớp mẫu đường dẫn nội bộ: bắt đầu bằng "#/", chỉ gồm chữ, số, "/", "-", "_". Mọi thứ khác (https://…, //…, javascript:…) → về trang chủ.</div>
+<div><b>Đăng ký xong tự đăng nhập.</b> Server trả 201 nhưng không cấp phiên → FE gọi ngay /login với cùng email, mật khẩu. Nếu bước này lỗi (hiếm, vd 429) → "Đã tạo tài khoản. Vui lòng đăng nhập."</div>
+<div><b>Đã đăng nhập mà vào #/login</b> → chuyển về trang chủ (hoặc next hợp lệ).</div>
+<div><b>Không lưu mật khẩu</b> vào biến dùng chung, sessionStorage hay log. Gửi xong là bỏ. Đăng nhập lỗi → xóa ô mật khẩu.</div>
+<div><b>Đang gửi:</b> nút thành "Đang đăng nhập…", tắt để chống bấm 2 lần.</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">6. Lỗi → hiển thị</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Server trả</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Hiển thị</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Ở đâu</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">401 INVALID_CREDENTIALS</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Sai email hoặc mật khẩu."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Trên nút, xóa ô mật khẩu</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">429 TOO_MANY_ATTEMPTS</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Bạn đã thử quá nhiều lần…" + nút đếm lùi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Trên nút (cả đăng nhập, đăng ký)</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 EMAIL_TAKEN</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Email này đã có tài khoản." + link Đăng nhập (mang email sang)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô email</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">400 INVALID_EMAIL</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Email chưa đúng định dạng."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô email</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">400 PASSWORD_TOO_SHORT / TOO_LONG</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Mật khẩu cần từ 12 đến 128 ký tự."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô mật khẩu</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Kiểm tra sớm ở FE (chưa gửi)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Ô trống, email thiếu "@", mật khẩu dưới 12 ký tự</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô tương ứng; server vẫn kiểm tra lại</div>
+<div style="padding: 8px 10px">Mất mạng, 503, 500</div><div style="padding: 8px 10px">Như khung chung</div><div style="padding: 8px 10px">Trên nút, giữ nguyên email</div>
+</div>
+<div style="color: #3d3d39">Năm trạng thái: trang chỉ có form nên không có "đang tải" hay "rỗng"; "lỗi" là bảng trên; "không có quyền" không áp dụng. Thay vào đó có trạng thái <b>đang gửi</b> và <b>bị chặn tạm (429)</b>.</div>
+</div>
+
+</div>
+</body>
+</html>

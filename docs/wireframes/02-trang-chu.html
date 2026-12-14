@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 7.2.2 Trang chủ</title>
+<!--
+  WIREFRAME (bản khung xương, chưa màu) của Phase 7, đã được người dùng duyệt.
+  Đây là BẢN VẼ để đọc, không phải code giao diện thật: không chép HTML/CSS ở đây vào web/.
+  Code trong web/ phải khớp NỘI DUNG của bản vẽ: bố cục, cây DOM, 5 trạng thái, bảng lỗi → câu hiển thị.
+  Nguồn: canvas "Wireframe Ticket Seller" (artifact riêng tư), chép vào repo ngày 2026-12-15.
+  Sửa thiết kế: sửa file này + ghi lý do vào docs/FRONTEND_PLAN.md §6. Mục lục: README.md cùng thư mục.
+-->
+<style>
+body{margin:0}
+a{color:#1d1d1b}a:hover{color:#000}
+pre{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #f4f4f2; color: #1d1d1b; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Phase 7 · Wireframe · việc 7.2.2 · URL #/</div>
+<h1 style="margin: 0; font: 600 44px/1.1 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em">Trang chủ: danh sách sự kiện</h1>
+<p style="margin: 0; max-width: 880px; color: #3d3d39">Phong cách gọn: danh sách dạng hàng, nhiều chữ, không ảnh. Việc chính của trang: giúp khách thấy sự kiện nào đang bán, khi nào, ở đâu, giá từ bao nhiêu, rồi bấm vào xem vé.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div style="grid-column: span 2; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">1. Màn hình máy tính (trạng thái có dữ liệu)</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff">
+<div style="border-bottom: 2px solid #1d1d1b; padding: 12px 16px; display: flex; align-items: center; gap: 20px">
+<a href="#" style="font-weight: 600; text-decoration: none">Ticket Seller</a>
+<a href="#" style="font-weight: 600">Sự kiện</a>
+<div style="flex-grow: 1"></div>
+<a href="#">Đăng nhập</a>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 6px 12px; text-decoration: none">Đăng ký</a>
+</div>
+<div style="padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: baseline; gap: 12px">
+<h3 style="margin: 0; font: 600 22px/1.2 'Space Grotesk', system-ui, sans-serif">Sự kiện đang mở bán</h3>
+<div style="font-size: 13px; color: #55554f">3 sự kiện · sắp diễn ra trước</div>
+</div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #b8b8b2">
+<div style="display: flex; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid #b8b8b2">
+<div style="width: 110px; flex-shrink: 0; display: flex; flex-direction: column; font-size: 13px"><b>Th 6, 08/01</b><span style="color: #55554f">2027 · 20:00</span></div>
+<div style="flex-grow: 1; display: flex; flex-direction: column"><a href="#" style="font-weight: 600; font-size: 16px; text-decoration: none">[Tên sự kiện A]</a><span style="font-size: 13px; color: #55554f">[Địa điểm]</span></div>
+<div style="width: 140px; text-align: right; font-size: 13px">Từ <b>[giá thấp nhất]</b></div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 14px; text-decoration: none; white-space: nowrap">Xem vé</a>
+</div>
+<div style="display: flex; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid #b8b8b2">
+<div style="width: 110px; flex-shrink: 0; display: flex; flex-direction: column; font-size: 13px"><b>CN, 14/02</b><span style="color: #55554f">2027 · 19:30</span></div>
+<div style="flex-grow: 1; display: flex; flex-direction: column"><a href="#" style="font-weight: 600; font-size: 16px; text-decoration: none">[Tên sự kiện B, tên dài thì xuống dòng, không cắt]</a><span style="font-size: 13px; color: #55554f">[Địa điểm]</span></div>
+<div style="width: 140px; text-align: right; font-size: 13px">Từ <b>[giá thấp nhất]</b></div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 14px; text-decoration: none; white-space: nowrap">Xem vé</a>
+</div>
+<div style="display: flex; align-items: center; gap: 20px; padding: 14px 0; border-bottom: 1px solid #b8b8b2">
+<div style="width: 110px; flex-shrink: 0; display: flex; flex-direction: column; font-size: 13px"><b>Th 7, 20/03</b><span style="color: #55554f">2027 · 18:00</span></div>
+<div style="flex-grow: 1; display: flex; flex-direction: column"><a href="#" style="font-weight: 600; font-size: 16px; text-decoration: none">[Tên sự kiện C]</a><span style="font-size: 13px; color: #55554f">[Địa điểm]</span></div>
+<div style="width: 140px; text-align: right; font-size: 13px; color: #55554f">Chưa có giá</div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 14px; text-decoration: none; white-space: nowrap">Xem vé</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">2. Điện thoại</h2>
+<div style="width: 360px; border: 2px solid #1d1d1b; background: #fff">
+<div style="border-bottom: 2px solid #1d1d1b; padding: 12px 16px; display: flex; align-items: center">
+<a href="#" style="font-weight: 600; text-decoration: none">Ticket Seller</a>
+<div style="flex-grow: 1"></div>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 6px 12px; min-height: 44px">Menu</button>
+</div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; font: 600 20px/1.2 'Space Grotesk', system-ui, sans-serif">Sự kiện đang mở bán</h3>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid #b8b8b2">
+<div style="font-size: 13px"><b>Th 6, 08/01/2027</b> · 20:00</div>
+<a href="#" style="font-weight: 600; font-size: 16px; text-decoration: none">[Tên sự kiện A]</a>
+<div style="font-size: 13px; color: #55554f">[Địa điểm]</div>
+<div style="display: flex; align-items: center; gap: 12px"><div style="flex-grow: 1; font-size: 13px">Từ <b>[giá]</b></div><a href="#" style="border: 2px solid #1d1d1b; padding: 10px 14px; text-decoration: none">Xem vé</a></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid #b8b8b2">
+<div style="font-size: 13px"><b>CN, 14/02/2027</b> · 19:30</div>
+<a href="#" style="font-weight: 600; font-size: 16px; text-decoration: none">[Tên sự kiện B]</a>
+<div style="font-size: 13px; color: #55554f">[Địa điểm]</div>
+<div style="display: flex; align-items: center; gap: 12px"><div style="flex-grow: 1; font-size: 13px">Từ <b>[giá]</b></div><a href="#" style="border: 2px solid #1d1d1b; padding: 10px 14px; text-decoration: none">Xem vé</a></div>
+</div>
+</div>
+</div>
+<div style="font-size: 13px; color: #55554f">Mỗi hàng xếp dọc. Nút "Xem vé" cao 44px để dễ bấm.</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">3. Cây DOM</h2>
+<pre style="background: #fff; border: 1px solid #b8b8b2; padding: 16px">main#app
+ └─ section  aria-labelledby="events-title"
+     ├─ h1#events-title  "Sự kiện đang mở bán"
+     ├─ p  "3 sự kiện · sắp diễn ra trước"
+     └─ ul.event-list
+         └─ li.event-row            ← lặp mỗi sự kiện
+             ├─ time  datetime="2027-01-08T13:00:00Z"
+             │        "Th 6, 08/01 · 2027 · 20:00"   ← format.js
+             ├─ div
+             │   ├─ a  href="#/events/{id}"  {name}    ← textContent
+             │   └─ span  {venue}                     ← textContent
+             ├─ span  "Từ {min_price}" | "Chưa có giá"
+             └─ a  href="#/events/{id}"  "Xem vé"
+                   aria-label="Xem vé {name}"
+
+Mọi {…} đi vào trang bằng textContent (dom.js).
+{id} là số do API trả, vẫn ép kiểu số trước khi ghép
+vào href, không ghép chuỗi lạ vào đường dẫn.</pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">4. Dữ liệu từ API</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">GET /api/events trả</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Hiển thị</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">id</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Không hiện; dùng làm link #/events/{id}</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">name</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Tên, đậm, xuống dòng nếu dài</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">venue</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dòng phụ dưới tên</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">starts_at (giờ UTC)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Đổi sang giờ Việt Nam: thứ, ngày/tháng, năm, giờ:phút</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">min_price (API mới, 7.3.4)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Từ 500.000 ₫"; null → "Chưa có giá"</div>
+<div style="padding: 8px 10px">status</div><div style="padding: 8px 10px">Không hiện (API chỉ trả sự kiện đang bán)</div>
+</div>
+<div style="color: #3d3d39">Thứ tự: theo giờ diễn ra, gần nhất trước. Do server sắp xếp, FE giữ nguyên.</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">5. Năm trạng thái của trang này</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Trạng thái</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Khi nào</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Hiển thị</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">① Đang tải</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Chờ API quá 300 ms</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">3 hàng xám giữ chỗ</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">② Rỗng</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">API trả danh sách rỗng</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Chưa có sự kiện mở bán. Quay lại sau nhé."</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">③ Lỗi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Mất mạng, 500, 503</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Như khung chung: câu lỗi + Thử lại (+ mã yêu cầu)</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ Có dữ liệu</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Có ít nhất 1 sự kiện</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Danh sách như phần 1</div>
+<div style="padding: 8px 10px">⑤ Không có quyền</div><div style="padding: 8px 10px">Không có: trang công khai</div><div style="padding: 8px 10px">Khách và người đã đăng nhập thấy như nhau (chỉ khác thanh điều hướng)</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">6. Cố ý chưa làm</h2>
+<div style="color: #3d3d39; display: flex; flex-direction: column; gap: 4px">
+<div>Tìm kiếm, lọc theo ngày hoặc thành phố, phân trang: API chưa có, số sự kiện còn ít. Thêm khi cần.</div>
+<div>Nhãn "Sắp hết vé" / "Hết vé" trên danh sách: cần thêm dữ liệu số vé vào API danh sách. Chỉ hiện ở trang chi tiết.</div>
+<div>Ảnh sự kiện: phong cách gọn, backend chưa có ảnh.</div>
+</div>
+</div>
+
+</div>
+</body>
+</html>

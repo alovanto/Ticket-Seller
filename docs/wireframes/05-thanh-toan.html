@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 7.2.5 Thanh toán</title>
+<!--
+  WIREFRAME (bản khung xương, chưa màu) của Phase 7, đã được người dùng duyệt.
+  Đây là BẢN VẼ để đọc, không phải code giao diện thật: không chép HTML/CSS ở đây vào web/.
+  Code trong web/ phải khớp NỘI DUNG của bản vẽ: bố cục, cây DOM, 5 trạng thái, bảng lỗi → câu hiển thị.
+  Nguồn: canvas "Wireframe Ticket Seller" (artifact riêng tư), chép vào repo ngày 2026-12-15.
+  Sửa thiết kế: sửa file này + ghi lý do vào docs/FRONTEND_PLAN.md §6. Mục lục: README.md cùng thư mục.
+-->
+<style>
+body{margin:0}
+a{color:#1d1d1b}a:hover{color:#000}
+pre{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #f4f4f2; color: #1d1d1b; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Phase 7 · Wireframe · việc 7.2.5 · URL #/orders/:id</div>
+<h1 style="margin: 0; font: 600 44px/1.1 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em">Thanh toán: một trang, sáu bộ mặt</h1>
+<p style="margin: 0; max-width: 900px; color: #3d3d39">Trang này là một máy trạng thái. Cùng một URL, nhưng hiển thị gì phụ thuộc vào 3 thứ server trả: trạng thái đơn, trạng thái lần thanh toán gần nhất, và giờ hết hạn. FE không tự kết luận "đã trả" hay "hết hạn"; chỉ server nói mới tính.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div style="grid-column: span 2; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">1. Bộ mặt chính: đang giữ chỗ, chờ trả tiền</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff">
+<div style="border-bottom: 2px solid #1d1d1b; padding: 12px 16px; display: flex; align-items: center; gap: 20px">
+<a href="#" style="font-weight: 600; text-decoration: none">Ticket Seller</a>
+<a href="#">Sự kiện</a><a href="#">Đơn của tôi</a><a href="#">Vé của tôi</a>
+<div style="flex-grow: 1"></div>
+<a href="#" style="text-decoration: none">an@example.com ▾</a>
+</div>
+<div style="border-bottom: 2px solid #1d1d1b; padding: 14px 24px; display: flex; align-items: center; gap: 16px; background: #ececE8">
+<div style="font: 600 32px/1 'Space Grotesk', system-ui, sans-serif">08:42</div>
+<div style="display: flex; flex-direction: column"><b>Vé đang được giữ cho bạn</b><span style="font-size: 13px; color: #3d3d39">Hết giờ lúc 20:31. Sau đó vé được trả lại cho người khác.</span></div>
+</div>
+<div style="padding: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; color: #55554f">Đơn #1042</div>
+<h3 style="margin: 0; font: 600 22px/1.2 'Space Grotesk', system-ui, sans-serif"><a href="#" style="text-decoration: none">[Tên sự kiện A]</a></h3>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #b8b8b2">
+<div style="display: flex; padding: 8px 0; border-bottom: 1px solid #dcdcd6"><div style="flex-grow: 1">[VIP] × 2</div><div>[4.000.000 ₫]</div></div>
+<div style="display: flex; padding: 8px 0; border-bottom: 1px solid #dcdcd6"><div style="flex-grow: 1">[Thường] × 1</div><div>[500.000 ₫]</div></div>
+<div style="display: flex; padding: 10px 0; font-weight: 600; font-size: 16px"><div style="flex-grow: 1">Tổng</div><div>[4.500.000 ₫]</div></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-weight: 600">Chọn thẻ thử</div>
+<div style="border: 1px solid #b8b8b2; background: #fafaf8; padding: 8px 10px; font-size: 13px">Cổng thanh toán giả lập. Không nhập số thẻ thật ở đây.</div>
+<label style="display: flex; gap: 8px; align-items: center; min-height: 36px"><input type="radio" name="pm" checked> Thẻ thành công</label>
+<label style="display: flex; gap: 8px; align-items: center; min-height: 36px"><input type="radio" name="pm"> Thẻ bị từ chối</label>
+<label style="display: flex; gap: 8px; align-items: center; min-height: 36px"><input type="radio" name="pm"> Tài khoản không đủ tiền</label>
+<label style="display: flex; gap: 8px; align-items: center; min-height: 36px"><input type="radio" name="pm"> Giả lỗi mạng</label>
+<label style="display: flex; gap: 8px; align-items: center; min-height: 36px"><input type="radio" name="pm"> Giả "đã trừ tiền nhưng mất phản hồi"</label>
+<button style="font: 600 15px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 12px; min-height: 48px">Thanh toán [4.500.000 ₫]</button>
+</div>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">2. Đồng hồ đếm ngược</h2>
+<div style="display: flex; flex-direction: column; gap: 10px; color: #3d3d39">
+<div><b>Mốc giờ do server trả</b> (expires_at). FE chỉ tính "còn bao nhiêu" để hiển thị.</div>
+<div><b>Đồng hồ máy khách lệch?</b> Lúc tải trang, lấy giờ server từ header Date của phản hồi, tính độ lệch, rồi trừ đi khi đếm. Máy chạy nhanh 5 phút vẫn hiện đúng.</div>
+<div><b>Phút cuối:</b> chữ đậm hơn, thêm dòng "Còn dưới 1 phút".</div>
+<div><b>Trình đọc màn hình:</b> chỉ đọc to ở các mốc 5 phút, 1 phút; không đọc từng giây.</div>
+<div><b>Về 0:</b> không tự báo hết hạn. Hiện "Đang kiểm tra đơn…" và hỏi lại server cho tới khi server trả expired, paid, hoặc có thanh toán đang xác nhận.</div>
+</div>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 12px">
+<div style="font: 600 28px/1 'Space Grotesk', system-ui, sans-serif">00:47</div>
+<div style="font-weight: 600">Còn dưới 1 phút</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">3. Năm bộ mặt còn lại</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: #55554f">② Đang xác nhận</div>
+<b>Đang xác nhận thanh toán…</b>
+<div style="font-size: 13px">Có thể mất vài phút. Bạn có thể rời trang; kết quả sẽ có ở Đơn của tôi.</div>
+<div style="font-size: 12px; color: #55554f">Ẩn nút Thanh toán. Đồng hồ vẫn chạy.</div>
+</div>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: #55554f">③ Thành công</div>
+<b>Thanh toán thành công</b>
+<div style="font-size: 13px">3 vé đã được phát cho bạn.</div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 12px; text-decoration: none; align-self: flex-start">Xem vé</a>
+<div style="font-size: 12px; color: #55554f">Ẩn đồng hồ.</div>
+</div>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: #55554f">④ Thất bại</div>
+<div role="alert" style="border: 4px double #1d1d1b; padding: 6px 8px"><b>Thẻ bị từ chối.</b> Hãy thử thẻ khác.</div>
+<div style="font-size: 13px">Vé vẫn đang được giữ.</div>
+<div style="font-size: 12px; color: #55554f">Hiện lại bộ mặt ①, form dùng được. Lần bấm sau dùng mã chống trùng MỚI.</div>
+</div>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: #55554f">⑤ Hết hạn</div>
+<b>Giữ chỗ đã hết hạn</b>
+<div style="font-size: 13px">Vé đã được trả lại. Bạn chưa bị trừ tiền.</div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 12px; text-decoration: none; align-self: flex-start">Chọn lại vé</a>
+</div>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: #55554f">⑥ Hết giờ, đang xác nhận</div>
+<b>Hết giờ giữ chỗ, nhưng thanh toán của bạn đang được xác nhận</b>
+<div style="font-size: 13px">Vé của bạn vẫn được giữ cho tới khi có kết quả.</div>
+<div style="font-size: 12px; color: #55554f">Worker không nhả vé khi còn thanh toán chưa rõ.</div>
+</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">4. Chọn bộ mặt từ dữ liệu server</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">order.status</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">latest_payment</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Bộ mặt</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">paid</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">succeeded</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">③ Thành công</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">held</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">processing</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">② (còn giờ) hoặc ⑥ (hết giờ)</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">held, còn giờ</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">null</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">① Chờ trả tiền</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">held, còn giờ</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">failed</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ báo lỗi + ①</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">held, đã quá giờ</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">null / failed</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Đang kiểm tra đơn…", hỏi lại (worker chưa chạy tới)</div>
+<div style="padding: 8px 10px">expired</div><div style="padding: 8px 10px">null / failed</div><div style="padding: 8px 10px">⑤ Hết hạn</div>
+</div>
+<div style="font-size: 13px; color: #55554f">Đơn của người khác hoặc id lạ → server trả 404 → "Không tìm thấy đơn hàng" + link Đơn của tôi.</div>
+<h2 style="margin: 12px 0 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">5. Hỏi lại (polling) khi đang xác nhận</h2>
+<div style="display: flex; flex-direction: column; gap: 6px; color: #3d3d39">
+<div>30 giây đầu: hỏi GET /api/orders/:id mỗi 3 giây. Sau đó mỗi 10 giây (worker đối soát sau 2 phút).</div>
+<div>Tab ẩn → ngừng; quay lại tab → hỏi ngay. Rời trang → dừng hẳn.</div>
+<div>Kết quả đổi thì chuyển bộ mặt và dừng hỏi.</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">6. Mã chống trùng khi thanh toán</h2>
+<pre style="background: #fff; border: 1px solid #b8b8b2; padding: 16px">Bấm "Thanh toán" với thẻ X  → sinh mã K1, gửi
+ ├─ mất mạng / 503 / quá giờ chờ
+ │     → gửi lại CÙNG K1   (có thể tiền đã bị trừ!
+ │       mã cũ giúp server nhận ra, không trừ lần 2)
+ ├─ 202 đang xử lý → polling, KHÔNG gửi lại
+ ├─ 402 thẻ bị từ chối → K1 coi như xong
+ │     → lần bấm sau sinh mã MỚI K2
+ │       (gửi lại K1 chỉ nhận lại đúng lỗi cũ)
+ └─ 201 / 200 → thành công
+
+Đổi thẻ khác  → mã MỚI.
+Nút tắt trong lúc gửi; tab thứ hai bấm cùng lúc
+→ 409 PAYMENT_IN_PROGRESS → chuyển sang polling.
+
+Cây DOM chính:
+main#app
+ └─ article
+     ├─ section.timer  role="timer"
+     ├─ section.order   (h1 tên sự kiện, ul dòng vé, tổng)
+     ├─ form#pay-form  method="post"
+     │   ├─ fieldset  legend "Chọn thẻ thử"
+     │   │   └─ label · input type="radio" value="pm_…"
+     │   ├─ p.form-error  role="alert"
+     │   └─ button type="submit"
+     └─ section.status  aria-live="polite"   (② ③ ⑤ ⑥)</pre>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">7. Lỗi khi bấm Thanh toán → hiển thị</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Server trả</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Hiển thị</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Bộ mặt tiếp theo</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">402 CARD_DECLINED</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Thẻ bị từ chối. Hãy thử thẻ khác."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ rồi ①, mã mới</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">402 INSUFFICIENT_FUNDS</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Tài khoản không đủ tiền."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ rồi ①, mã mới</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">402 mã khác</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Thanh toán không thành công."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ rồi ①, mã mới</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">202</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Đang xác nhận thanh toán…"</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">② + polling</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 PAYMENT_IN_PROGRESS</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Đơn đang được thanh toán ở nơi khác."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">② + polling</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 ORDER_ALREADY_PAID</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Không báo lỗi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">③ Thành công</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 ORDER_EXPIRED</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Giữ chỗ đã hết hạn."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">⑤ Hết hạn</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 ORDER_NOT_PAYABLE, 422</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Đơn này không thể thanh toán." + mã yêu cầu</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Tải lại đơn</div>
+<div style="padding: 8px 10px">Mất mạng, 503</div><div style="padding: 8px 10px">"Mất kết nối khi đang thanh toán. Đang kiểm tra lại…"</div><div style="padding: 8px 10px">Gửi lại CÙNG mã</div>
+</div>
+</div>
+
+</div>
+</body>
+</html>

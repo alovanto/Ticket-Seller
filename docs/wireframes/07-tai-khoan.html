@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 7.2.7 Tài khoản</title>
+<!--
+  WIREFRAME (bản khung xương, chưa màu) của Phase 7, đã được người dùng duyệt.
+  Đây là BẢN VẼ để đọc, không phải code giao diện thật: không chép HTML/CSS ở đây vào web/.
+  Code trong web/ phải khớp NỘI DUNG của bản vẽ: bố cục, cây DOM, 5 trạng thái, bảng lỗi → câu hiển thị.
+  Nguồn: canvas "Wireframe Ticket Seller" (artifact riêng tư), chép vào repo ngày 2026-12-15.
+  Sửa thiết kế: sửa file này + ghi lý do vào docs/FRONTEND_PLAN.md §6. Mục lục: README.md cùng thư mục.
+-->
+<style>
+body{margin:0}
+a{color:#1d1d1b}a:hover{color:#000}
+pre{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #f4f4f2; color: #1d1d1b; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Phase 7 · Wireframe · việc 7.2.7 · URL #/account</div>
+<h1 style="margin: 0; font: 600 44px/1.1 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em">Tài khoản</h1>
+<p style="margin: 0; max-width: 900px; color: #3d3d39">Ba khối, xếp từ ít nguy hiểm đến nhiều nguy hiểm: thông tin tài khoản, đổi mật khẩu, đăng xuất. Mọi thao tác ở đây đều gọi API đã có từ phase 5.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div style="grid-column: span 2; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">1. Màn hình máy tính</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+<h3 style="margin: 0; font: 600 26px/1.2 'Space Grotesk', system-ui, sans-serif">Tài khoản</h3>
+
+<div style="display: flex; flex-direction: column; gap: 6px; border-top: 2px solid #1d1d1b; padding-top: 12px">
+<div style="font-weight: 600">Thông tin</div>
+<div style="display: flex; gap: 12px"><div style="width: 140px; color: #55554f">Email</div><div>an@example.com</div></div>
+<div style="display: flex; gap: 12px"><div style="width: 140px; color: #55554f">Tạo tài khoản</div><div>02/12/2026</div></div>
+<div style="display: flex; gap: 12px"><div style="width: 140px; color: #55554f">Mua sắm</div><div><a href="#">Đơn của tôi</a> · <a href="#">Vé của tôi</a></div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; border-top: 2px solid #1d1d1b; padding-top: 12px">
+<div style="font-weight: 600">Đổi mật khẩu</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="cp-old" style="font-weight: 600">Mật khẩu hiện tại</label>
+<input id="cp-old" type="password" style="font: inherit; border: 2px solid #1d1d1b; padding: 10px; min-height: 44px; box-sizing: border-box">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="cp-new" style="font-weight: 600">Mật khẩu mới</label>
+<input id="cp-new" type="password" style="font: inherit; border: 2px solid #1d1d1b; padding: 10px; min-height: 44px; box-sizing: border-box">
+<div style="font-size: 13px; color: #3d3d39">12 đến 128 ký tự, khác mật khẩu hiện tại.</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<button style="font: 600 15px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 12px 20px; min-height: 48px">Đổi mật khẩu</button>
+<div style="font-size: 13px; color: #3d3d39">Sau khi đổi, mọi thiết bị khác sẽ bị đăng xuất. Máy này vẫn giữ đăng nhập.</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; border-top: 2px solid #1d1d1b; padding-top: 12px">
+<div style="font-weight: 600">Đăng xuất</div>
+<div style="display: flex; gap: 16px; flex-wrap: wrap">
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 10px 16px; min-height: 44px">Đăng xuất khỏi máy này</button>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 10px 16px; min-height: 44px">Đăng xuất khỏi mọi thiết bị…</button>
+</div>
+<div style="border: 4px double #1d1d1b; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<b>Đăng xuất khỏi mọi thiết bị?</b>
+<div style="font-size: 13px">Điện thoại, máy tính khác và cả máy này đều phải đăng nhập lại. Dùng khi bạn nghi ai đó đang dùng tài khoản của mình. Nếu nghi lộ mật khẩu, hãy <b>đổi mật khẩu</b> thay vì chỉ đăng xuất.</div>
+<div style="display: flex; gap: 12px">
+<button style="font: 600 14px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 10px 16px; min-height: 44px">Đăng xuất tất cả</button>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 10px 16px; min-height: 44px">Hủy</button>
+</div>
+</div>
+<div style="font-size: 13px; color: #55554f">Khung xác nhận hiện ngay dưới nút khi bấm (không dùng hộp thoại của trình duyệt).</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">2. Ở thiết bị khác</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 12px; color: #55554f">Tab hoặc máy khác, lần bấm tiếp theo sau khi tài khoản đổi mật khẩu</div>
+<div role="alert" style="border: 4px double #1d1d1b; padding: 8px 10px">Bạn đã bị đăng xuất do thay đổi bảo mật trên tài khoản.</div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 12px; text-decoration: none; align-self: flex-start">Đăng nhập lại</a>
+<div style="font-size: 12px; color: #55554f">Từ 401 SESSION_REVOKED. Không nói đổi gì, lúc nào, ở máy nào.</div>
+</div>
+<h2 style="margin: 8px 0 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">3. Sau khi đổi xong</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+<div style="flex-grow: 1">Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.</div>
+<button aria-label="Đóng thông báo" style="font: inherit; border: 0; background: none; min-width: 44px; min-height: 44px">×</button>
+</div>
+<div style="font-size: 13px; color: #3d3d39">Hai ô mật khẩu được xóa trắng. Server đã cấp cookie phiên mới cho máy này, FE không phải làm gì thêm.</div>
+<h2 style="margin: 8px 0 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">4. Cố ý chưa làm</h2>
+<div style="display: flex; flex-direction: column; gap: 6px; color: #3d3d39">
+<div><b>Đổi email:</b> cách chiếm tài khoản phổ biến nhất sau khi lấy được phiên. Cần nhập lại mật khẩu + xác nhận ở cả email cũ và mới: cần gửi email (7.12). Để sau.</div>
+<div><b>Danh sách thiết bị đang đăng nhập:</b> cần API mới đọc bảng sessions.</div>
+<div><b>Xác thực hai lớp, xóa tài khoản:</b> ngoài phạm vi.</div>
+</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">5. Vì sao phải nhập mật khẩu hiện tại</h2>
+<div style="display: flex; flex-direction: column; gap: 8px; color: #3d3d39">
+<div>Phiên đăng nhập chỉ chứng minh "trình duyệt này đã đăng nhập", không chứng minh "người đang ngồi đây là chủ tài khoản". Máy để quên ở quán cà phê, hay cookie bị đánh cắp, đều có phiên hợp lệ.</div>
+<div>Nếu đổi mật khẩu không cần mật khẩu cũ, kẻ cầm phiên đổi luôn mật khẩu và <b>khóa chủ thật ra ngoài</b>. Bắt nhập lại (re-authentication) chặn đúng việc này. Lần thử sai cũng bị đếm chung với đăng nhập (chống dò).</div>
+<div>Cùng lý do, các thao tác nguy hiểm sau này (đổi email, xóa tài khoản) cũng phải nhập lại mật khẩu.</div>
+</div>
+<h2 style="margin: 8px 0 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">6. Cây DOM</h2>
+<pre style="background: #fff; border: 1px solid #b8b8b2; padding: 16px">main#app
+ └─ article
+     ├─ h1 "Tài khoản"
+     ├─ section  aria-labelledby="info"
+     │   └─ dl   dt "Email" · dd {email}        ← textContent
+     │           dt "Tạo tài khoản" · dd {created_at → ngày VN}
+     ├─ section  aria-labelledby="pw"
+     │   └─ form#pw-form  method="post"
+     │       ├─ input type="password" autocomplete="current-password"
+     │       ├─ input type="password" autocomplete="new-password"
+     │       ├─ p.form-error  role="alert"
+     │       └─ button type="submit"
+     └─ section  aria-labelledby="logout"
+         ├─ button "Đăng xuất khỏi máy này"
+         ├─ button "Đăng xuất khỏi mọi thiết bị…"  aria-expanded
+         └─ div.confirm  (ẩn tới khi bấm)
+
+autocomplete="new-password": trình quản lý mật khẩu
+tự đề xuất mật khẩu mạnh và cập nhật mật khẩu đã lưu.</pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">7. Lỗi → hiển thị</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Server trả</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Hiển thị</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Ở đâu</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">204 (+ cookie mới)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Thông báo nổi; xóa 2 ô</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">403 INVALID_CURRENT_PASSWORD</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Mật khẩu hiện tại không đúng."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô mật khẩu hiện tại; xóa ô đó</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">400 PASSWORD_UNCHANGED</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Mật khẩu mới phải khác mật khẩu hiện tại."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô mật khẩu mới</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">400 PASSWORD_TOO_SHORT / TOO_LONG</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Mật khẩu cần từ 12 đến 128 ký tự."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Dưới ô mật khẩu mới</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 PASSWORD_CHANGED_CONCURRENTLY</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Mật khẩu vừa được đổi ở nơi khác. Vui lòng đăng nhập lại."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Thông báo lỗi → Đăng nhập</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">429 TOO_MANY_ATTEMPTS</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Bạn đã thử quá nhiều lần…" + nút đếm lùi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Trên nút</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">204 từ /logout, /logout-all</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Đã đăng xuất."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Về trang chủ, thanh điều hướng thành khách</div>
+<div style="padding: 8px 10px">401 (phiên hết, bị thu hồi)</div><div style="padding: 8px 10px">Như khung chung</div><div style="padding: 8px 10px">Đăng nhập, next=#/account</div>
+</div>
+<h2 style="margin: 8px 0 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">8. Năm trạng thái</h2>
+<div style="display: flex; flex-direction: column; gap: 6px; color: #3d3d39">
+<div>① Đang tải: chờ GET /api/auth/me quá 300 ms → khung xám.</div>
+<div>② Rỗng: không áp dụng (đã đăng nhập thì luôn có thông tin).</div>
+<div>③ Lỗi: như khung chung.</div>
+<div>④ Có dữ liệu: như phần 1.</div>
+<div>⑤ Không có quyền: chưa đăng nhập → chuyển Đăng nhập, next=#/account.</div>
+</div>
+</div>
+</div>
+
+</div>
+</body>
+</html>

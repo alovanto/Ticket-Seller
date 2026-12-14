@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 7.2.3 Chi tiết sự kiện</title>
+<!--
+  WIREFRAME (bản khung xương, chưa màu) của Phase 7, đã được người dùng duyệt.
+  Đây là BẢN VẼ để đọc, không phải code giao diện thật: không chép HTML/CSS ở đây vào web/.
+  Code trong web/ phải khớp NỘI DUNG của bản vẽ: bố cục, cây DOM, 5 trạng thái, bảng lỗi → câu hiển thị.
+  Nguồn: canvas "Wireframe Ticket Seller" (artifact riêng tư), chép vào repo ngày 2026-12-15.
+  Sửa thiết kế: sửa file này + ghi lý do vào docs/FRONTEND_PLAN.md §6. Mục lục: README.md cùng thư mục.
+-->
+<style>
+body{margin:0}
+a{color:#1d1d1b}a:hover{color:#000}
+pre{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #f4f4f2; color: #1d1d1b; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Phase 7 · Wireframe · việc 7.2.3 · URL #/events/:id</div>
+<h1 style="margin: 0; font: 600 44px/1.1 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em">Chi tiết sự kiện và chọn vé</h1>
+<p style="margin: 0; max-width: 880px; color: #3d3d39">Việc chính của trang: khách chọn số lượng từng loại vé rồi bấm Giữ chỗ. Số vé còn lại và tổng tiền trên màn hình chỉ là gợi ý; server kiểm tra và tính lại tất cả.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div style="grid-column: span 2; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">1. Màn hình máy tính (đã chọn vé)</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff">
+<div style="border-bottom: 2px solid #1d1d1b; padding: 12px 16px; display: flex; align-items: center; gap: 20px">
+<a href="#" style="font-weight: 600; text-decoration: none">Ticket Seller</a>
+<a href="#">Sự kiện</a>
+<a href="#">Đơn của tôi</a>
+<a href="#">Vé của tôi</a>
+<div style="flex-grow: 1"></div>
+<a href="#" style="text-decoration: none">an@example.com ▾</a>
+</div>
+<div style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<a href="#" style="font-size: 13px">← Tất cả sự kiện</a>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0; font: 600 26px/1.2 'Space Grotesk', system-ui, sans-serif">[Tên sự kiện A]</h3>
+<div style="color: #3d3d39"><b>Thứ Sáu, 08/01/2027 · 20:00</b> (giờ Việt Nam) · [Địa điểm]</div>
+</div>
+<div style="border: 1px solid #b8b8b2">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 13px; font-weight: 600; border-bottom: 1px solid #b8b8b2">
+<div style="padding: 8px 12px">Loại vé</div><div style="padding: 8px 12px; text-align: right">Giá</div><div style="padding: 8px 12px; text-align: right">Còn lại</div><div style="padding: 8px 12px; text-align: right">Số lượng</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid #dcdcd6">
+<div style="padding: 10px 12px; font-weight: 600">[VIP]</div><div style="padding: 10px 12px; text-align: right">[2.000.000 ₫]</div><div style="padding: 10px 12px; text-align: right">12 vé</div>
+<div style="padding: 6px 12px; display: flex; justify-content: flex-end; align-items: center; gap: 6px"><button aria-label="Bớt 1 vé VIP" style="font: inherit; border: 2px solid #1d1d1b; background: #fff; width: 44px; height: 44px">−</button><span style="width: 28px; text-align: center; font-weight: 600">2</span><button aria-label="Thêm 1 vé VIP" style="font: inherit; border: 2px solid #1d1d1b; background: #fff; width: 44px; height: 44px">+</button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid #dcdcd6">
+<div style="padding: 10px 12px; font-weight: 600">[Thường]</div><div style="padding: 10px 12px; text-align: right">[500.000 ₫]</div><div style="padding: 10px 12px; text-align: right">3 vé</div>
+<div style="padding: 6px 12px; display: flex; justify-content: flex-end; align-items: center; gap: 6px"><button aria-label="Bớt 1 vé Thường" style="font: inherit; border: 2px solid #1d1d1b; background: #fff; width: 44px; height: 44px">−</button><span style="width: 28px; text-align: center; font-weight: 600">1</span><button aria-label="Thêm 1 vé Thường" style="font: inherit; border: 2px solid #1d1d1b; background: #fff; width: 44px; height: 44px">+</button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid #dcdcd6; color: #6b6b66">
+<div style="padding: 10px 12px; font-weight: 600">[Đứng]</div><div style="padding: 10px 12px; text-align: right">[300.000 ₫]</div><div style="padding: 10px 12px; text-align: right">Hết vé</div>
+<div style="padding: 10px 12px; text-align: right; font-size: 13px">Có thể có lại sau ít phút</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; color: #6b6b66">
+<div style="padding: 10px 12px; font-weight: 600">[Khu B]</div><div style="padding: 10px 12px; text-align: right">—</div><div style="padding: 10px 12px; text-align: right">—</div>
+<div style="padding: 10px 12px; text-align: right; font-size: 13px">Chưa mở bán</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 20px; border-top: 2px solid #1d1d1b; padding-top: 16px">
+<div style="flex-grow: 1; display: flex; flex-direction: column">
+<div>3 vé · Tạm tính <b style="font-size: 18px">[4.500.000 ₫]</b></div>
+<div style="font-size: 13px; color: #55554f">Tối đa 10 vé mỗi đơn. Vé được giữ 10 phút để thanh toán.</div>
+</div>
+<button style="font: 600 15px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 12px 24px; min-height: 48px">Giữ chỗ</button>
+</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">2. Điện thoại</h2>
+<div style="width: 360px; border: 2px solid #1d1d1b; background: #fff">
+<div style="border-bottom: 2px solid #1d1d1b; padding: 12px 16px; display: flex; align-items: center">
+<a href="#" style="font-weight: 600; text-decoration: none">Ticket Seller</a>
+<div style="flex-grow: 1"></div>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 6px 12px; min-height: 44px">Menu</button>
+</div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h3 style="margin: 0; font: 600 20px/1.2 'Space Grotesk', system-ui, sans-serif">[Tên sự kiện A]</h3>
+<div style="font-size: 13px"><b>Th 6, 08/01/2027 · 20:00</b></div>
+<div style="font-size: 13px; color: #55554f">[Địa điểm]</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid #b8b8b2">
+<div style="flex-grow: 1; display: flex; flex-direction: column"><b>[VIP]</b><span style="font-size: 13px">[2.000.000 ₫] · còn 12</span></div>
+<button aria-label="Bớt 1 vé VIP" style="font: inherit; border: 2px solid #1d1d1b; background: #fff; width: 44px; height: 44px">−</button><span style="width: 20px; text-align: center">2</span><button aria-label="Thêm 1 vé VIP" style="font: inherit; border: 2px solid #1d1d1b; background: #fff; width: 44px; height: 44px">+</button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid #b8b8b2; color: #6b6b66">
+<div style="flex-grow: 1; display: flex; flex-direction: column"><b>[Đứng]</b><span style="font-size: 13px">[300.000 ₫] · Hết vé</span></div>
+</div>
+</div>
+<div style="border-top: 2px solid #1d1d1b; padding: 12px 16px; display: flex; align-items: center; gap: 12px">
+<div style="flex-grow: 1; font-size: 13px">2 vé<br><b style="font-size: 16px">[4.000.000 ₫]</b></div>
+<button style="font: 600 15px Inter, sans-serif; border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 10px 18px; min-height: 48px">Giữ chỗ</button>
+</div>
+</div>
+<div style="font-size: 13px; color: #55554f">Thanh tổng tiền + nút Giữ chỗ dính ở đáy màn hình điện thoại, luôn nhìn thấy khi cuộn.</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">3. Cây DOM</h2>
+<pre style="background: #fff; border: 1px solid #b8b8b2; padding: 16px">main#app
+ └─ article
+     ├─ a  href="#/"  "← Tất cả sự kiện"
+     ├─ h1  {name}                         ← textContent
+     ├─ p   time {starts_at → giờ VN} · {venue}
+     └─ form#hold-form   (submit = Giữ chỗ)
+         ├─ table
+         │   ├─ thead  Loại vé | Giá | Còn lại | Số lượng
+         │   └─ tbody
+         │       └─ tr   ← lặp mỗi loại vé
+         │           ├─ th scope="row"  {tt.name}
+         │           ├─ td  {price} | "—"
+         │           ├─ td  "{available_qty} vé" | "Hết vé"
+         │           └─ td  button "−" · output · button "+"
+         │                  (hết vé / chưa có giá: không có nút)
+         ├─ p  aria-live="polite"
+         │      "{n} vé · Tạm tính {tổng}"
+         ├─ p.form-error  role="alert"   ← lỗi khi giữ chỗ
+         └─ button type="submit"  "Giữ chỗ"
+
+Nút "+" tắt khi: đã bằng số còn lại, HOẶC tổng đã 10 vé.
+Nút "Giữ chỗ" tắt khi: chưa chọn vé nào, hoặc đang gửi.</pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">4. Dữ liệu và luật</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">GET /api/events/:id trả</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Dùng thế nào</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">event: name, venue, starts_at</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Tiêu đề, giờ Việt Nam, địa điểm</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">ticket_types[].price</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">null → "Chưa mở bán", không cho chọn</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">ticket_types[].available_qty</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">0 → "Hết vé"; là giới hạn của nút "+"</div>
+<div style="padding: 8px 10px">Tạm tính</div><div style="padding: 8px 10px">FE nhân giá × số lượng để hiển thị. Không gửi lên server: server tự tính lại từ DB</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; color: #3d3d39">
+<div><b>Bấm Giữ chỗ khi là khách:</b> lưu lựa chọn vào sessionStorage → sang #/login → đăng nhập xong quay về đúng trang này, lựa chọn vẫn còn (B2).</div>
+<div><b>Mã chống trùng:</b> sinh lúc bấm. Lỗi mạng mà giỏ vé không đổi → gửi lại cùng mã. Đổi số lượng → mã mới (B1).</div>
+<div><b>Đang gửi:</b> nút thành "Đang giữ chỗ…" và tắt, chống bấm 2 lần.</div>
+<div><b>Thành công (201 hoặc 200):</b> chuyển sang #/orders/{id} (trang thanh toán), xóa lựa chọn đã lưu.</div>
+<div><b>Cập nhật số vé:</b> tab đang mở → hỏi lại mỗi 30 giây (± vài giây ngẫu nhiên); tab bị ẩn → ngừng; quay lại tab → hỏi ngay 1 lần. Chỉ đổi cột "Còn lại"; số khách đã chọn chỉ bị giảm khi vượt số còn lại (kèm 1 dòng báo nhẹ).</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">5. Lỗi khi bấm Giữ chỗ → hiển thị</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Server trả</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Hiển thị (ngay trên nút Giữ chỗ)</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Làm gì tiếp</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 SOLD_OUT</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Số vé còn lại vừa thay đổi, không đủ cho lựa chọn của bạn."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Tải lại số vé; giảm số đã chọn về mức còn lại; giữ nguyên các loại khác</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 TOO_MANY_ACTIVE_HOLDS</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Bạn đang giữ 2 đơn chưa thanh toán."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Link "Xem đơn của tôi" (#/orders)</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">409 EVENT_ALREADY_STARTED</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Sự kiện đã bắt đầu, không bán vé nữa."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Ẩn nút Giữ chỗ và các nút +/−</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">404 TICKET_TYPE_NOT_FOUND</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Một loại vé không còn mở bán."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Tải lại trang</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">401 UNAUTHENTICATED</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Không báo lỗi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Lưu lựa chọn → Đăng nhập → quay lại (B2)</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">400 TOO_MANY_TICKETS, 422</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Có lỗi với lựa chọn vé, vui lòng chọn lại."</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Không nên xảy ra nếu FE đúng luật; sinh mã mới</div>
+<div style="padding: 8px 10px">Mất mạng, 503</div><div style="padding: 8px 10px">"Chưa giữ chỗ được, đang thử lại…" / nút Thử lại</div><div style="padding: 8px 10px">Gửi lại CÙNG mã (có thể server đã giữ chỗ rồi)</div>
+</div>
+<div style="color: #3d3d39">Luật: FE hiển thị câu của <b>chính mình</b> theo <code>code</code>, không in nguyên <code>message</code> của server. Ví dụ câu SOLD_OUT của server ghi số id nội bộ của loại vé ("Loại vé 3 chỉ còn 2 vé…"), khách không hiểu.</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">6. Năm trạng thái</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">① Đang tải</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Chờ quá 300 ms</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Khung xám: tiêu đề + 3 hàng vé</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">② Rỗng</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Sự kiện chưa có loại vé nào</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Thông tin sự kiện + "Chưa có loại vé nào được mở bán."</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">③ Lỗi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">404 EVENT_NOT_FOUND / mất mạng / 500</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">404: "Không tìm thấy sự kiện" + về trang chủ. Còn lại: như khung chung</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ Có dữ liệu</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Bình thường</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Như phần 1</div>
+<div style="padding: 8px 10px">⑤ Không có quyền</div><div style="padding: 8px 10px">Không có: khách xem và chọn vé được</div><div style="padding: 8px 10px">Chỉ hỏi đăng nhập lúc bấm Giữ chỗ</div>
+</div>
+</div>
+
+</div>
+</body>
+</html>

@@ -33,6 +33,11 @@ theo bảng "Sửa file nào thì đọc mục nào" ở dưới. (OpenCode tự
   Kế hoạch, thứ tự bước và các điểm **chưa chốt**: `docs/FRONTEND_PLAN.md`. Đi đúng thứ tự: user flow + cấu trúc nội dung
   → wireframe → (API còn thiếu) → Nginx → lớp nền FE → từng màn hình. **Chưa viết code frontend khi wireframe chưa được
   người dùng duyệt.** Mọi bất biến và luật backend bên dưới giữ nguyên.
+- **Wireframe đã duyệt nằm ở `docs/wireframes/`** (HTML tĩnh, đọc mã nguồn được). Viết hoặc sửa một màn hình trong
+  `web/`: đọc **wireframe của màn hình đó** trước, code phải khớp nội dung (bố cục, cây DOM, dữ liệu, 5 trạng thái,
+  bảng lỗi → câu hiển thị, luật riêng). Xong thì đi hết **danh sách tự kiểm tra** trong `docs/wireframes/README.md`
+  và báo kết quả từng mục. Muốn làm khác bản vẽ: **hỏi người dùng**, rồi sửa wireframe + ghi lý do vào
+  `docs/FRONTEND_PLAN.md` §6. Không chép HTML/CSS của wireframe vào `web/` (đó là bản vẽ, không phải code).
 - Trạng thái commit: **xem `git log`**, đừng tin chữ "chưa commit / đã commit" trong tài liệu.
 
 ## Người dùng
@@ -116,7 +121,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/config.ts`, `.env.example` | §5.2 |
 | `db/seed.sql` | §9 dòng số 2; nhớ **hỏi** trước khi chạy `db:seed` trên DB dev |
 | `api/test/*` | §8 |
-| `web/*` (frontend, phase 7) | `docs/FRONTEND_PLAN.md` (§2, §7, §8 bắt buộc), playbook §6.7, §6.8, §10 Phase 7 |
+| `web/*` (frontend, phase 7) | **Wireframe của màn hình đó trong `docs/wireframes/`** + README cùng thư mục; `docs/FRONTEND_PLAN.md` (§2, §3, §6, §7, §8 bắt buộc), playbook §6.7, §6.8, §10 Phase 7 |
 
 ## Phân tích tác động (bắt buộc trước khi code thay đổi GHI dữ liệu)
 Áp dụng khi thay đổi có ghi DB (INSERT/UPDATE, trạng thái đơn, số vé, tiền, quyền).
@@ -203,4 +208,5 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/test/` | Test, chạy trên DB `ticket_seller_test` |
 | `api/test/helpers/auth.ts` | `asUser(7)`: tạo user + phiên thẳng trong DB, trả header cookie cho test |
 | `docs/FRONTEND_PLAN.md` | Kế hoạch phase 7: thứ tự bước, user flow, cấu trúc nội dung, API còn thiếu, điểm chờ chốt |
+| `docs/wireframes/` | Wireframe đã duyệt của mọi màn hình + danh sách tự kiểm tra (`README.md`) |
 | `web/` | Frontend (phase 7, **chưa có**) |

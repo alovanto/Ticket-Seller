@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 7.2.6 Vé của tôi, Đơn của tôi</title>
+<!--
+  WIREFRAME (bản khung xương, chưa màu) của Phase 7, đã được người dùng duyệt.
+  Đây là BẢN VẼ để đọc, không phải code giao diện thật: không chép HTML/CSS ở đây vào web/.
+  Code trong web/ phải khớp NỘI DUNG của bản vẽ: bố cục, cây DOM, 5 trạng thái, bảng lỗi → câu hiển thị.
+  Nguồn: canvas "Wireframe Ticket Seller" (artifact riêng tư), chép vào repo ngày 2026-12-15.
+  Sửa thiết kế: sửa file này + ghi lý do vào docs/FRONTEND_PLAN.md §6. Mục lục: README.md cùng thư mục.
+-->
+<style>
+body{margin:0}
+a{color:#1d1d1b}a:hover{color:#000}
+pre{margin:0;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div style="width: 1280px; box-sizing: border-box; padding: 56px; background: #f4f4f2; color: #1d1d1b; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; color: #55554f">Phase 7 · Wireframe · việc 7.2.6 · URL #/tickets, #/orders</div>
+<h1 style="margin: 0; font: 600 44px/1.1 'Space Grotesk', system-ui, sans-serif; letter-spacing: -0.02em">Vé của tôi và Đơn của tôi</h1>
+<p style="margin: 0; max-width: 900px; color: #3d3d39">Hai trang chỉ đọc, cần đăng nhập. Đơn của tôi là nơi khách tìm lại đơn đang giữ và kết quả thanh toán khi đã rời trang. Vé của tôi là nơi lấy mã vào cửa.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">1. Đơn của tôi</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 12px"><h3 style="margin: 0; font: 600 22px/1.2 'Space Grotesk', system-ui, sans-serif">Đơn của tôi</h3><span style="font-size: 13px; color: #55554f">mới nhất trước</span></div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #b8b8b2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #dcdcd6">
+<div style="flex-grow: 1; display: flex; flex-direction: column"><b>[Tên sự kiện A]</b><span style="font-size: 13px; color: #55554f">Đơn #1042 · 3 vé · [4.500.000 ₫]</span><span style="font-size: 13px; font-weight: 600">Đang giữ chỗ · còn 06:12</span></div>
+<a href="#" style="border: 2px solid #1d1d1b; background: #1d1d1b; color: #fff; padding: 8px 12px; text-decoration: none; white-space: nowrap">Thanh toán tiếp</a>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #dcdcd6">
+<div style="flex-grow: 1; display: flex; flex-direction: column"><b>[Tên sự kiện B]</b><span style="font-size: 13px; color: #55554f">Đơn #1039 · 1 vé · [800.000 ₫]</span><span style="font-size: 13px; font-weight: 600">Đang xác nhận thanh toán</span></div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 12px; text-decoration: none; white-space: nowrap">Xem đơn</a>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #dcdcd6">
+<div style="flex-grow: 1; display: flex; flex-direction: column"><b>[Tên sự kiện C]</b><span style="font-size: 13px; color: #55554f">Đơn #1031 · 2 vé · [1.000.000 ₫]</span><span style="font-size: 13px">Đã thanh toán · 12/12/2026 21:04</span></div>
+<a href="#" style="border: 2px solid #1d1d1b; padding: 8px 12px; text-decoration: none; white-space: nowrap">Xem vé</a>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #6b6b66">
+<div style="flex-grow: 1; display: flex; flex-direction: column"><b>[Tên sự kiện A]</b><span style="font-size: 13px">Đơn #1020 · 2 vé · [1.000.000 ₫]</span><span style="font-size: 13px">Hết hạn · chưa bị trừ tiền</span></div>
+<a href="#" style="padding: 8px 12px; white-space: nowrap">Xem đơn</a>
+</div>
+</div>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 8px 12px; min-height: 44px; align-self: center">Xem thêm đơn cũ hơn</button>
+<div style="font-size: 13px; color: #55554f">Mỗi lần 20 đơn. "Xem thêm" gửi con trỏ = id đơn cuối đang thấy; hết đơn thì nút biến mất. Bấm hàng hoặc nút đều mở #/orders/{id} (trang thanh toán, tự hiện đúng bộ mặt).</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">2. Vé của tôi</h2>
+<div style="border: 2px solid #1d1d1b; background: #fff; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font: 600 22px/1.2 'Space Grotesk', system-ui, sans-serif">Vé của tôi</h3>
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 2px solid #1d1d1b; padding-top: 10px">
+<div style="display: flex; flex-direction: column"><b style="font-size: 16px">[Tên sự kiện C]</b><span style="font-size: 13px; color: #3d3d39">Thứ Bảy, 20/03/2027 · 18:00 · [Địa điểm]</span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #dcdcd6">
+<div style="width: 90px; font-weight: 600">[VIP]</div>
+<code style="flex-grow: 1; font: 13px ui-monospace, Consolas, monospace">••••••••••••••••••K7Q2</code>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 6px 10px; min-height: 40px">Hiện mã</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 0">
+<div style="width: 90px; font-weight: 600">[VIP]</div>
+<code style="flex-grow: 1; font: 13px ui-monospace, Consolas, monospace">Xk3_p9Lq0ZtA2mWv8RbK7Q</code>
+<button style="font: inherit; border: 2px solid #1d1d1b; background: #fff; padding: 6px 10px; min-height: 40px">Ẩn mã</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 2px solid #1d1d1b; padding-top: 10px; color: #6b6b66">
+<div style="display: flex; flex-direction: column"><b style="font-size: 16px">[Tên sự kiện cũ]</b><span style="font-size: 13px">Đã diễn ra · 01/11/2026</span></div>
+<div style="display: flex; gap: 12px; font-size: 13px"><div style="width: 90px; font-weight: 600">[Thường]</div><div>Đã sử dụng (đã soát vé)</div></div>
+</div>
+</div>
+<div style="font-size: 13px; color: #55554f">Nhóm theo sự kiện: sắp diễn ra trước, đã diễn ra xuống cuối và làm mờ. Mã QR thêm ở việc 7.13.</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">3. Mã vé là "chìa khóa vào cửa"</h2>
+<div style="display: flex; flex-direction: column; gap: 8px; color: #3d3d39">
+<div>Ai cầm mã (hoặc ảnh chụp QR) là vào được cửa, giống mật khẩu dùng một lần. Bảo mật gọi đây là <b>bearer credential</b>: ai cầm là người đó có quyền.</div>
+<div><b>Mặc định che mã</b>, chỉ hiện 4 ký tự cuối để khách nhận ra vé. Bấm "Hiện mã" mới hiện đủ. Chống lộ khi chụp màn hình khoe vé, chia sẻ màn hình, người đứng sau nhìn.</div>
+<div><b>Mã không bao giờ nằm trên URL</b> (#/tickets/Xk3_…): URL vào lịch sử trình duyệt, bị gửi kèm khi bấm link ra ngoài, nằm trong log.</div>
+<div><b>Không lưu mã</b> vào localStorage. Muốn xem lại thì gọi API (đã đăng nhập).</div>
+<div>Cùng lý do, server đã sinh mã bằng randomBytes(16): 128 bit ngẫu nhiên, không đoán được.</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">4. Dữ liệu từ API</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">API</div>
+<div style="padding: 8px 10px; font-weight: 600; border-bottom: 1px solid #b8b8b2">Dùng thế nào</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">GET /api/orders (mới, 7.3.1)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">id, status, total, created_at, expires_at, event_name (7.3.2), latest_payment (7.3.3), số vé. Phân trang con trỏ: ?limit=20&amp;before={id}, trả next_cursor</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Trạng thái hiển thị</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Cùng bảng "chọn bộ mặt" của trang thanh toán, viết một lần trong một hàm dùng chung</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">GET /api/tickets (đã có)</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">code, status, ticket_type_name, event_name, venue, starts_at. Đã sắp theo giờ sự kiện</div>
+<div style="padding: 8px 10px">Đồng hồ "còn 06:12"</div><div style="padding: 8px 10px">Cùng cách tính với trang thanh toán (giờ server); không tự đổi trạng thái khi về 0</div>
+</div>
+<div style="color: #3d3d39">Đơn ở trạng thái "đang xác nhận" thì trang Đơn của tôi hỏi lại mỗi 10 giây khi tab đang mở. Các đơn khác không cần.</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">5. Cây DOM</h2>
+<pre style="background: #fff; border: 1px solid #b8b8b2; padding: 16px">#/orders
+main#app
+ └─ section
+     ├─ h1 "Đơn của tôi"
+     └─ ul.order-list
+         └─ li            ← lặp mỗi đơn
+             ├─ b  {event_name}               ← textContent
+             ├─ span "Đơn #{id} · {n} vé · {total}"
+             ├─ span.status  {câu theo trạng thái}
+             └─ a  href="#/orders/{id}"  {nhãn nút}
+
+#/tickets
+main#app
+ └─ section
+     ├─ h1 "Vé của tôi"
+     └─ section.event-group     ← lặp mỗi sự kiện
+         ├─ h2 {event_name} · p {giờ VN} · {venue}
+         └─ ul
+             └─ li  {ticket_type_name}
+                 ├─ code  "••••K7Q2" | {code}
+                 └─ button aria-pressed  "Hiện mã" / "Ẩn mã"</pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font: 600 24px/1.2 'Space Grotesk', system-ui, sans-serif">6. Năm trạng thái (cả hai trang)</h2>
+<div style="background: #fff; border: 1px solid #b8b8b2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: 13px">
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">① Đang tải</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Chờ quá 300 ms</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">3 hàng xám</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">② Rỗng</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Chưa có đơn / vé</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">"Bạn chưa có đơn nào." / "Bạn chưa có vé nào." + link Xem sự kiện</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">③ Lỗi</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Mất mạng, 500, 503</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Như khung chung</div>
+<div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">④ Có dữ liệu</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Bình thường</div><div style="padding: 8px 10px; border-bottom: 1px solid #dcdcd6">Như phần 1, 2</div>
+<div style="padding: 8px 10px">⑤ Không có quyền</div><div style="padding: 8px 10px">Chưa đăng nhập (401)</div><div style="padding: 8px 10px">Chuyển Đăng nhập, next=#/orders hoặc #/tickets</div>
+</div>
+<div style="color: #3d3d39">Chỉ thấy đơn và vé của chính mình: server lọc theo người đang đăng nhập. FE không gửi user id nào lên.</div>
+</div>
+</div>
+
+</div>
+</body>
+</html>
