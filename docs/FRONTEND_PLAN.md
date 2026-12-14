@@ -12,8 +12,8 @@
 
 | Bước | Nội dung | Trạng thái |
 | --- | --- | --- |
-| 7.1 | User flow + cấu trúc nội dung (§3, §4 file này) | 📝 **Bản nháp, chờ người dùng duyệt** |
-| 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6) | ⏳ Chưa làm. Chỉ làm sau khi 7.1 được duyệt |
+| 7.1 | User flow + cấu trúc nội dung (§3, §4 file này) | ✅ Duyệt 2026-12-14 |
+| 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6) | 📝 Đang làm |
 | 7.3 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
@@ -64,8 +64,13 @@ thanh toán, xem vé, quản lý tài khoản. Ban tổ chức / quản trị: *
 Trang chủ (danh sách) ──► Chi tiết sự kiện
    └─ không có sự kiện nào → trạng thái rỗng "Chưa có sự kiện mở bán"
 Chi tiết
-   └─ id lạ / sự kiện nháp → 404 → "Không tìm thấy sự kiện" + nút về trang chủ
+   ├─ id lạ / sự kiện nháp → 404 → "Không tìm thấy sự kiện" + nút về trang chủ
+   ├─ loại vé price = null → "Chưa mở bán", không có ô số lượng
+   └─ loại vé còn 0 → "Hết vé", khóa ô số lượng
 ```
+- **(A1, chốt 2026-12-14)** Danh sách ẩn sự kiện đã bắt đầu, nhưng trang chi tiết thì không (ai giữ link cũ vẫn vào
+  được). FE **không** tự so `starts_at` với đồng hồ máy khách; cứ hiện nút, server từ chối bằng
+  `409 EVENT_ALREADY_STARTED` thì báo "Sự kiện đã bắt đầu, không bán vé nữa" và ẩn nút.
 
 **Luồng B: Mua vé (luồng chính)**
 ```
@@ -78,32 +83,60 @@ Chi tiết ── chọn số lượng từng loại (tổng ≤ 10) ── bấ
    ├─ 409 SOLD_OUT ──► "Loại vé này vừa hết" + tải lại số còn lại
    ├─ 409 TOO_MANY_ACTIVE_HOLDS ──► "Bạn đang giữ 2 đơn chưa trả" + link tới các đơn đó   ← cần API §5 mục 1
    ├─ 409 EVENT_ALREADY_STARTED ──► "Sự kiện đã bắt đầu"
-   └─ mạng lỗi / 503 ──► gửi lại CÙNG mã
+   ├─ 422 IDEMPOTENCY_KEY_REUSED ──► không nên xảy ra nếu làm đúng luật B1; nếu gặp: sinh mã mới, báo "thử lại"
+   └─ mạng lỗi / 503 ──► gửi lại CÙNG mã (giỏ vé không đổi)
 
 Trang thanh toán ── đếm ngược theo expires_at CỦA SERVER ── chọn thẻ (giả) ── bấm "Thanh toán"
    ▼ POST /api/orders/:id/pay
    ├─ 201 ──► "Thành công" ──► Vé của tôi
-   ├─ 202 đang xử lý ──► "Đang xác nhận…" ── hỏi lại trạng thái đơn mỗi vài giây
+   ├─ 202 đang xử lý ──► "Đang xác nhận…" ── polling GET /api/orders/:id, đọc latest_payment (§5 mục 5)
+   │      ├─ latest_payment = succeeded (đơn paid) ──► "Thành công"
+   │      └─ latest_payment = failed ──► "Thanh toán không thành công, thử thẻ khác" (mã MỚI)
    ├─ 402 thẻ bị từ chối ──► "Thẻ bị từ chối, thử thẻ khác" (lần thử mới = mã MỚI)
-   └─ hết giờ / đơn expired ──► "Giữ chỗ đã hết hạn" + nút chọn lại vé
+   ├─ 409 PAYMENT_IN_PROGRESS ──► "Đơn đang được thanh toán ở nơi khác, chờ kết quả" ── chuyển sang polling
+   ├─ 409 ORDER_ALREADY_PAID ──► KHÔNG báo lỗi: "Đơn đã được thanh toán" ──► Vé của tôi
+   ├─ 409 ORDER_EXPIRED ──► "Giữ chỗ đã hết hạn" + nút chọn lại vé
+   └─ đồng hồ về 0 ──► hỏi lại server; chỉ báo hết hạn khi server nói expired (§5: còn processing = "đang xác nhận")
 ```
+- **(B1, chốt 2026-12-14) Mã chống trùng (`Idempotency-Key`):** giỏ vé (hoặc thẻ) **không đổi** thì gửi lại **cùng
+  mã**; giỏ vé **đổi** thì **sinh mã mới**. Nếu không, khách sửa số lượng sau lỗi mạng sẽ nhận
+  `422 IDEMPOTENCY_KEY_REUSED` (server đúng: cùng mã mà nội dung khác).
+- **(B2, chốt 2026-12-14)** Số lượng đã chọn giữ qua bước đăng nhập bằng `sessionStorage` (không phải bí mật; mất khi
+  đóng tab là chấp nhận được). Token phiên **không bao giờ** nằm ở đây, chỉ ở cookie `HttpOnly`.
+- **(B3, chốt 2026-12-14)** Mở 2 tab cùng thanh toán: tab kia **đang** trả → `PAYMENT_IN_PROGRESS`, chờ; tab kia
+  **đã** trả → `ORDER_ALREADY_PAID`, coi là thành công.
 
 **Luồng C: Tài khoản**
 ```
-Đăng ký ── 201 ──► FE tự gọi /login (khỏi gõ lại) ──► về trang đang dở
+Đăng ký ── 201 (KHÔNG có cookie) ──► FE tự gọi /login (khỏi gõ lại) ──► về trang đang dở
    ├─ 409 EMAIL_TAKEN ──► "Email đã có tài khoản" + link Đăng nhập
-   └─ 400 mật khẩu ngắn/dài ──► báo ngay dưới ô nhập
-Đăng nhập ── 401 ──► "Sai email hoặc mật khẩu"  |  429 ──► "Thử lại sau N giây" (từ Retry-After)
-Tài khoản ── Đổi mật khẩu ──► 204 ──► "Đã đổi, các thiết bị khác đã bị đăng xuất"
-          ── Đăng xuất / Đăng xuất mọi thiết bị ──► về trang chủ
+   ├─ 400 INVALID_EMAIL ──► báo dưới ô email
+   ├─ 400 PASSWORD_TOO_SHORT / PASSWORD_TOO_LONG ──► báo dưới ô mật khẩu (12–128 ký tự)
+   └─ 429 ──► "Thử lại sau N giây"
+Đăng nhập ── 401 INVALID_CREDENTIALS ──► "Sai email hoặc mật khẩu" (một câu chung, không nói sai cái nào)
+          └─ 429 TOO_MANY_ATTEMPTS ──► "Thử lại sau N giây" (đọc Retry-After), khóa nút đến hết giờ
+Tài khoản ── Đổi mật khẩu (nhập mật khẩu cũ + mới) ──► 204 (+ cookie mới) ──► "Đã đổi, các thiết bị khác đã bị đăng xuất"
+          │    ├─ 403 INVALID_CURRENT_PASSWORD ──► "Mật khẩu hiện tại không đúng"
+          │    ├─ 400 PASSWORD_UNCHANGED / TOO_SHORT / TOO_LONG ──► báo dưới ô mật khẩu mới
+          │    ├─ 409 PASSWORD_CHANGED_CONCURRENTLY ──► "Mật khẩu vừa được đổi ở nơi khác" ──► đăng nhập lại
+          │    └─ 429 ──► "Thử lại sau N giây"
+          ── Đăng xuất / Đăng xuất mọi thiết bị (204) ──► về trang chủ, header thành "Đăng nhập"
 ```
 
-**Luồng D: Xem vé:** Vé của tôi → danh sách vé nhóm theo sự kiện (QR ở bước 7.13).
+**Luồng D: Xem vé:** Vé của tôi → danh sách vé nhóm theo sự kiện (QR ở bước 7.13). `GET /api/tickets` đã trả đủ
+`event_name`, `venue`, `starts_at` nên nhóm được, không cần API mới. Chưa có vé → "Bạn chưa có vé nào" + link trang chủ.
 
 **Luật chung mọi màn hình:**
-- 401 `UNAUTHENTICATED` → về Đăng nhập, nhớ trang đang dở.
-- 401 `SESSION_REVOKED` → "Bạn đã bị đăng xuất do thay đổi bảo mật".
-- 503 `SERVER_BUSY` → "Hệ thống đang bận, thử lại".
+- **Khách (chưa đăng nhập) là trạng thái bình thường, không phải lỗi.** Lúc mở trang, FE gọi `GET /api/auth/me`:
+  401 nghĩa là "khách", **không** chuyển trang (nếu không, khách vào trang chủ sẽ bị đá sang Đăng nhập).
+- 401 `UNAUTHENTICATED` **ở trang hoặc hành động cần đăng nhập** (giữ chỗ, thanh toán, vé, tài khoản) → về Đăng nhập,
+  nhớ trang đang dở.
+- 401 `SESSION_REVOKED` → "Bạn đã bị đăng xuất do thay đổi bảo mật" → Đăng nhập.
+- 503 `SERVER_BUSY` → "Hệ thống đang bận, thử lại sau N giây" (đọc `Retry-After`).
+- 500 hoặc lỗi lạ → "Có lỗi xảy ra" + **mã yêu cầu** (`request_id`) để khách báo lại; không hiện chi tiết kỹ thuật.
+- Mất mạng (không có phản hồi) → "Không kết nối được máy chủ", có nút thử lại.
+- **FE hiển thị câu của chính mình theo `error.code`**, không in nguyên `error.message` của server (phát hiện
+  2026-12-14: câu `SOLD_OUT` của server ghi id nội bộ "Loại vé 3 chỉ còn 2 vé…"). `code` lạ → câu chung + `request_id`.
 - **"Quay lại trang đang dở" chỉ nhận đường dẫn nội bộ `#/...`**. Nhận địa chỉ ngoài (`?next=https://evil.com`)
   là lỗi **open redirect**.
 
@@ -115,18 +148,21 @@ Tài khoản ── Đổi mật khẩu ──► 204 ──► "Đã đổi, c�
 | --- | --- | --- | --- |
 | Trang chủ | `#/` | Mỗi sự kiện: tên, ngày giờ (giờ VN), địa điểm, [giá thấp nhất ❌] | `GET /api/events`: có `name`, `venue`, `starts_at`; **không có giá** |
 | Chi tiết | `#/events/:id` | Tên, ngày giờ, địa điểm → bảng loại vé (tên, giá, còn lại, ô số lượng) → tổng tạm tính → nút Giữ chỗ → ghi chú "giữ 10 phút" | `GET /api/events/:id`: `price` (có thể `null` = chưa bán), `available_qty`. Tổng tạm tính chỉ để hiển thị, server tính lại |
-| Thanh toán | `#/orders/:id` | **Đồng hồ đếm ngược** → [tên sự kiện ❌] → dòng vé (tên, số lượng, đơn giá) → tổng → chọn thẻ → nút Thanh toán | `GET /api/orders/:id`: `items`, `total`, `expires_at`, `status`; **không có tên sự kiện** |
-| Vé của tôi | `#/tickets` | Nhóm theo sự kiện → từng vé: loại, mã vé, trạng thái | `GET /api/tickets`: đủ |
-| Đăng nhập / Đăng ký | `#/login`, `#/register` | Email, mật khẩu, nút, link chuyển qua lại; gợi ý "tối thiểu 12 ký tự" | `POST /api/auth/login`, `/register` |
-| Tài khoản | `#/account` | Email, ngày tạo → [đơn đang giữ ❌] → đổi mật khẩu → đăng xuất / đăng xuất mọi thiết bị | `GET /api/auth/me`, `POST /api/auth/password`, `/logout`, `/logout-all` |
+| Thanh toán | `#/orders/:id` | **Đồng hồ đếm ngược** → tên sự kiện → dòng vé (tên, số lượng, đơn giá) → tổng → chọn thẻ → nút Thanh toán; đang chờ: "Đang xác nhận…" | `GET /api/orders/:id`: `items`, `total`, `expires_at`, `status` có sẵn; **thiếu** tên sự kiện (§5 mục 2) và `latest_payment` (§5 mục 5) |
+| Đơn của tôi | `#/orders` | Đơn mới nhất trước: tên sự kiện, tổng, trạng thái; đơn đang giữ → nút "Thanh toán tiếp" | **Chưa có API** (§5 mục 1) |
+| Vé của tôi | `#/tickets` | Nhóm theo sự kiện → từng vé: loại, mã vé, trạng thái | `GET /api/tickets`: đủ (có `event_name`, `venue`, `starts_at`) |
+| Đăng nhập / Đăng ký | `#/login`, `#/register` | Email, mật khẩu, nút, link chuyển qua lại; gợi ý "12–128 ký tự" | `POST /api/auth/login`, `/register` |
+| Tài khoản | `#/account` | Email, ngày tạo → link "Đơn của tôi" → đổi mật khẩu → đăng xuất / đăng xuất mọi thiết bị | `GET /api/auth/me`, `POST /api/auth/password`, `/logout`, `/logout-all` |
 
-## 5. API còn thiếu (phát hiện khi làm 7.1) — chờ người dùng chốt
+Thanh điều hướng thêm mục **Đơn của tôi** (khi đã đăng nhập).
+
+## 5. API còn thiếu (phát hiện khi làm 7.1) — chốt 2026-12-14: làm cả mục 1, 2, 3, 5
 
 | # | Thiếu | Hậu quả | Đề xuất |
 | --- | --- | --- | --- |
-| 1 | Không có API liệt kê **đơn của tôi** | Đóng tab trang thanh toán thì không tìm lại được đơn đang giữ; nhánh `TOO_MANY_ACTIVE_HOLDS` không chỉ được tới đơn nào | `GET /api/orders` (đơn của người gọi, mới nhất trước). **Bắt buộc** |
+| 1 | Không có API liệt kê **đơn của tôi** | Đóng tab trang thanh toán thì không tìm lại được đơn đang giữ; nhánh `TOO_MANY_ACTIVE_HOLDS` không chỉ được tới đơn nào | `GET /api/orders?limit=20&before=<id>` (đơn của người gọi, mới nhất trước), **phân trang bằng con trỏ** (keyset), trả `next_cursor` hoặc `null`. **Bắt buộc** (chốt con trỏ 2026-12-15) |
 | 2 | Đơn không kèm **tên sự kiện** | Tải lại trang thanh toán thì không biết đang trả cho sự kiện nào | Thêm `event_id`, `event_name` vào đơn. **Bắt buộc** |
-| 3 | Danh sách sự kiện **không có giá** | Thẻ sự kiện không hiện "Từ … đ" | Thêm `min_price`. Tùy chọn |
+| 3 | Danh sách sự kiện **không có giá** | Thẻ sự kiện không hiện "Từ … đ" | Thêm `min_price` (`null` khi chưa loại vé nào có giá). **Làm** (người dùng chọn) |
 | 4 | Danh sách thẻ thanh toán giả | FE phải ghi cứng `pm_card_visa`… | Chấp nhận ghi cứng (chỉ là cổng giả) |
 | 5 | Đơn không kèm **trạng thái lần thanh toán mới nhất** (phát hiện 2026-12-13) | Sau `202`, FE hỏi lại `GET /api/orders/:id` chỉ thấy đơn `held`: không phân biệt được "đang xác nhận" với "đối soát đã kết luận `failed`, hãy thử thẻ khác" → màn hình treo "Đang xác nhận…" mãi | Đơn trả kèm `latest_payment: { status, failure_code } \| null`. **Bắt buộc** |
 
@@ -222,14 +258,15 @@ Tự động bằng trình duyệt thật (vd Playwright) cần cài thư viện
 
 | # | Điểm | Trạng thái |
 | --- | --- | --- |
-| 1 | Duyệt user flow (§3) và cấu trúc nội dung (§4) | ⏳ chờ (việc 7.1.1 → 7.1.5 ở §11) |
-| 2 | Bổ sung API §5: mục 1, 2, 5 (đề xuất: có), mục 3 (tùy chọn) | ⏳ chờ (việc 7.1.4) |
+| 1 | Duyệt user flow (§3) và cấu trúc nội dung (§4) | ✅ chốt 2026-12-14 |
+| 2 | Bổ sung API §5: làm cả mục 1, 2, 3, 5 | ✅ chốt 2026-12-14 |
 | 3 | Phục vụ trang: **Nginx đứng trước** (file tĩnh + chuyển `/api` vào Fastify) | ✅ chốt 2026-12-13 |
 | 4 | **JS thuần (ES modules), không bước build, kiểm tra kiểu bằng `// @ts-check` + JSDoc** với `tsc` đã có trong `api/` | ✅ chốt 2026-12-13 |
 | 5 | Ai viết DOM: (A) AI viết, người dùng đọc; (B) AI dựng khung + `api.js`, người dùng viết phần hiển thị; (C) người dùng viết hết. Đề xuất: **A cho 1–2 màn hình đầu, sau đó B** | ⏳ chờ (hỏi trước việc 7.5.1) |
 | 6 | Test giao diện: bằng tay trước (đề xuất), tự động sau | ⏳ chờ |
-| 7 | Phong cách giao diện (người dùng có thể gửi ảnh tham khảo) | ⏳ chờ (hỏi ở việc 7.2.1) |
+| 7 | Phong cách giao diện: **gọn, nhiều chữ, dạng danh sách, không ảnh** (backend chưa có ảnh sự kiện) | ✅ chốt 2026-12-14 |
 | 8 | Thanh toán `202` → FE **hỏi lại theo chu kỳ (polling)**, không WebSocket/SSE | ✅ chốt 2026-12-13 |
+| 9 | CSS: **Pico.css (bản classless, chỉ CSS, không JS) tự lưu trong `web/css/vendor/`** + CSS riêng cho phần đặc thù. Ghim phiên bản, ghi nguồn + giấy phép, **không** nhúng CDN, đọc qua file trước khi đưa vào repo. Yêu cầu của người dùng: giao diện **có cá tính, không đơn điệu, không giống giao diện AI quen thuộc** | ✅ chốt 2026-12-14 (tải file ở việc 7.5.2, hỏi lại trước khi tải) |
 
 Lý do của 3, 4, 8: `Design.md` §12.2.
 
@@ -237,6 +274,7 @@ Lý do của 3, 4, 8: `Design.md` §12.2.
 
 **Cách dùng:** mỗi lần chỉ làm **một** việc. Xong việc nào thì đổi `⬜` thành `✅` (kèm ngày). Mỗi việc có cột
 **"Xong khi"**: chưa thấy đúng điều đó thì chưa sang việc sau. Một việc thường mất 10–40 phút.
+Ký hiệu: ⬜ chưa làm · 🔶 AI đã làm, chờ người dùng duyệt · ✅ xong.
 **Ai:** *Bạn* = người dùng tự làm · *AI* = AI làm, người dùng xem lại · *Cùng* = AI hướng dẫn, người dùng gõ / bấm.
 Các nhóm 7.10 → 7.13 mới chia thô; sẽ chia nhỏ tiếp trước khi bắt đầu nhóm đó.
 **Commit:** gom theo nhóm (cuối mỗi nhóm có việc "chốt nhóm"), chỉ khi người dùng bảo.
@@ -245,36 +283,39 @@ Các nhóm 7.10 → 7.13 mới chia thô; sẽ chia nhỏ tiếp trước khi b�
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.1.1 | Đọc luồng A (khám phá) và luồng B (mua vé) ở §3 | Bạn | Ghi được góp ý, hoặc nói "ổn" |
-| ⬜ | 7.1.2 | Đọc luồng C (tài khoản), D (vé) và "luật chung mọi màn hình" ở §3 | Bạn | Như trên |
-| ⬜ | 7.1.3 | Đọc bảng cấu trúc nội dung §4: mỗi màn hình hiện gì, lấy từ API nào | Bạn | Như trên |
-| ⬜ | 7.1.4 | Chốt các API còn thiếu §5 (mục 1, 2, 5 bắt buộc; mục 3 tùy chọn) | Bạn | §10 điểm 2 thành ✅ |
-| ⬜ | 7.1.5 | AI sửa §3–§5 theo góp ý; bạn duyệt lần cuối | AI → Bạn | §10 điểm 1 thành ✅, §0 dòng 7.1 thành ✅ |
+| ✅ 2026-12-14 | 7.1.1 | Đọc luồng A (khám phá) và luồng B (mua vé) ở §3 | Bạn | Ghi được góp ý, hoặc nói "ổn". *AI rà với backend, thêm A1, B1–B3; người dùng duyệt* |
+| ✅ 2026-12-14 | 7.1.2 | Đọc luồng C (tài khoản), D (vé) và "luật chung mọi màn hình" ở §3 | Bạn | Như trên. *AI đã rà và sửa (2026-12-14), chờ người dùng duyệt* |
+| ✅ 2026-12-14 | 7.1.3 | Đọc bảng cấu trúc nội dung §4: mỗi màn hình hiện gì, lấy từ API nào | Bạn | Như trên. *AI đã rà và sửa (2026-12-14), chờ người dùng duyệt* |
+| ✅ 2026-12-14 | 7.1.4 | Chốt các API còn thiếu §5 (mục 1, 2, 5 bắt buộc; mục 3 tùy chọn) | Bạn | §10 điểm 2 thành ✅ |
+| ✅ 2026-12-14 | 7.1.5 | AI sửa §3–§5 theo góp ý; bạn duyệt lần cuối | AI → Bạn | §10 điểm 1 thành ✅, §0 dòng 7.1 thành ✅ |
 
 ### Nhóm 7.2: Wireframe, mỗi màn hình một việc (AI vẽ thành artifact, bạn duyệt)
 
+Bản vẽ nằm trên canvas artifact "Wireframe Ticket Seller" (https://claude.ai/artifact/Nbo5ssMWReeesqdUESX5vV,
+riêng tư của chủ repo); khi duyệt xong nhóm 7.2 sẽ chép phần chốt vào §6 để repo tự đủ.
 Mỗi màn hình gồm: khung bằng ký tự, cây DOM, 5 trạng thái (đang tải · rỗng · lỗi · có dữ liệu · không có quyền),
 bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.2.1 | Khung chung: thanh điều hướng, vùng thông báo nổi, cách hiển thị "đang tải" / "lỗi" dùng chung. Chốt phong cách (§10 điểm 7) | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.2 | Trang chủ (danh sách sự kiện) | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.3 | Chi tiết sự kiện (bảng loại vé, ô số lượng, tổng tạm tính, nút Giữ chỗ) | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.4 | Đăng nhập, Đăng ký (gồm 429 "thử lại sau N giây") | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.5 | Thanh toán: đồng hồ, 201 / 202 / 402, "hết giờ nhưng đang xác nhận" (§5) | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.6 | Vé của tôi + Đơn của tôi | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.7 | Tài khoản (đổi mật khẩu, đăng xuất mọi thiết bị, `SESSION_REVOKED`) | AI → Bạn | Bạn duyệt |
+| ✅ 2026-12-14 | 7.2.1 | Khung chung: thanh điều hướng, vùng thông báo nổi, cách hiển thị "đang tải" / "lỗi" dùng chung. Chốt phong cách (§10 điểm 7) | AI → Bạn | Bạn duyệt |
+| ✅ 2026-12-14 | 7.2.2 | Trang chủ (danh sách sự kiện) | AI → Bạn | Bạn duyệt. Chốt: **không** hiện nhãn số vé trên trang chủ (chỉ ở trang chi tiết) |
+| ✅ 2026-12-14 | 7.2.3 | Chi tiết sự kiện (bảng loại vé, ô số lượng, tổng tạm tính, nút Giữ chỗ) | AI → Bạn | Bạn duyệt. Chọn số lượng bằng nút − / +; số vé tự cập nhật mỗi 30 giây khi tab đang mở, ngừng khi tab ẩn, cập nhật ngay khi quay lại tab |
+| ✅ 2026-12-14 | 7.2.4 | Đăng nhập, Đăng ký (gồm 429 "thử lại sau N giây") | AI → Bạn | Bạn duyệt |
+| ✅ 2026-12-14 | 7.2.5 | Thanh toán: đồng hồ, 201 / 202 / 402, "hết giờ nhưng đang xác nhận" (§5) | AI → Bạn | Bạn duyệt |
+| ✅ 2026-12-15 | 7.2.6 | Vé của tôi + Đơn của tôi | AI → Bạn | Bạn duyệt |
+| ✅ 2026-12-15 | 7.2.7 | Tài khoản (đổi mật khẩu, đăng xuất mọi thiết bị, `SESSION_REVOKED`) | AI → Bạn | Bạn duyệt |
+| ⬜ | 7.2.9 | **Mockup có màu** trang chi tiết sự kiện: 2–3 hướng thị giác (font, màu, nhịp khoảng cách) trên nền Pico.css, tránh kiểu giao diện AI quen thuộc (nền gradient tím, thẻ bo tròn đổ bóng, emoji) | AI → Bạn | Bạn chọn một hướng; ghi biến màu/chữ vào §7 |
 | ⬜ | 7.2.8 | Chốt nhóm: ghi wireframe vào §6, bảng tổng mã lỗi → câu hiển thị | AI → Bạn | §0 dòng 7.2 thành ✅. **Từ đây mới được viết code FE** |
 
 ### Nhóm 7.3: API còn thiếu (backend, chỉ đọc, mỗi API một việc)
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.3.1 | `GET /api/orders`: đơn của người gọi, mới nhất trước, có giới hạn số dòng | AI | Test: chỉ thấy đơn của mình, chưa đăng nhập → 401. `npm run check` đạt |
+| ⬜ | 7.3.1 | `GET /api/orders`: đơn của người gọi, mới nhất trước, **phân trang bằng con trỏ**: `limit` (mặc định 20, tối đa 50), `before` = id đơn cuối đã thấy; `WHERE user_id = $1 AND id < $2 ORDER BY id DESC`; trả `next_cursor` | AI | Test: chỉ thấy đơn của mình (sửa con trỏ thành id người khác cũng không lộ gì), chưa đăng nhập → 401, có đơn mới chen vào giữa 2 lần lấy thì không lặp, không sót. `npm run check` đạt |
 | ⬜ | 7.3.2 | Đơn trả kèm `event_id`, `event_name` (cả `GET /api/orders/:id` và danh sách) | AI | Test đạt; schema response có trường mới |
 | ⬜ | 7.3.3 | Đơn trả kèm `latest_payment` (§5 mục 5) | AI | Test: sau đối soát `failed`, đơn vẫn `held` nhưng `latest_payment.status = failed` |
-| ⬜ | 7.3.4 | (Tùy chọn, nếu 7.1.4 chọn) `min_price` trong danh sách sự kiện | AI | Test đạt |
+| ⬜ | 7.3.4 | `min_price` trong danh sách sự kiện (đã chọn ở 7.1.4) | AI | Test đạt |
 | ⬜ | 7.3.5 | Bạn tự gọi thử các API mới bằng `curl` theo hướng dẫn | Cùng | Bạn thấy đúng JSON như wireframe cần |
 | ⬜ | 7.3.6 | Chốt nhóm: README, playbook | AI | `npm run check` "✔ Tất cả đạt." |
 
@@ -351,7 +392,8 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc |
 | --- | --- | --- |
+| ⬜ | 9.x | (Ghi nhận, phase 9) `GET /api/tickets` chưa giới hạn số dòng: thêm phân trang con trỏ khi hardening |
 | ⬜ | 7.10 | Lab XSS trên nhánh `lab/xss` (không merge): tự cài `innerHTML` → tấn công qua tên sự kiện, email, `#...` → thấy cookie `HttpOnly` vẫn không đọc được → vá |
 | ⬜ | 7.11 | Header bảo mật (CSP, chống iframe, `nosniff`, `Referrer-Policy`) + trang "kẻ xấu" ở cổng khác thử CSRF, clickjacking |
-| ⬜ | 7.12 | Gửi email: Mailpit + worker đọc `email_outbox` |
+| ⬜ | 7.12 | Gửi email: Mailpit + worker đọc `email_outbox`. Thêm thư **kết quả thanh toán**: ghi vào `email_outbox` trong cùng transaction với `recordGatewayResult` (chỗ duy nhất API và worker đối soát ghi kết quả), cần migration mới mở rộng `kind`. Nội dung thư có tên sự kiện: phải escape (XSS trong email) |
 | ⬜ | 7.13 | Vé + QR có chữ ký |
