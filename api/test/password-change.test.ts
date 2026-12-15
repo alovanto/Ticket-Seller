@@ -162,8 +162,18 @@ describe("Đổi mật khẩu", () => {
     const [a, b] = await Promise.all([changePw(tabA, PW, pwA), changePw(tabB, PW, pwB)]);
     const codes = [a.statusCode, b.statusCode].sort();
     assert.equal(codes[0], 204, `phải có đúng 1 lần thành công: ${codes}`);
-    // Lần thua: 409 nếu đã qua bước kiểm tra trước khi lần thắng COMMIT, 403 nếu tới sau
-    assert.ok([403, 409].includes(codes[1] as number), `lần thua phải bị từ chối: ${codes}`);
+    // Lần thua bị từ chối ở bước nào là tùy lần thắng COMMIT lúc nào:
+    // - trước khi nó kiểm tra phiên      -> 401: phiên của nó vừa bị thu hồi cùng mọi phiên cũ
+    // - sau đó, trước khi nó đọc mật khẩu -> 403: mật khẩu hiện tại không còn đúng
+    // - sau khi nó đã kiểm tra mật khẩu   -> 409: UPDATE có điều kiện cập nhật 0 dòng
+    const loser = a.statusCode === 204 ? b : a;
+    const expected: Record<number, string> = {
+      401: "SESSION_REVOKED",
+      403: "INVALID_CURRENT_PASSWORD",
+      409: "PASSWORD_CHANGED_CONCURRENTLY",
+    };
+    assert.equal(loser.json().error?.code, expected[loser.statusCode], `lần thua phải bị từ chối: ${codes}`);
+    assert.ok(loser.statusCode in expected, `lần thua phải bị từ chối: ${codes}`);
 
     const [winnerPw, loserPw] = a.statusCode === 204 ? [pwA, pwB] : [pwB, pwA];
     assert.equal((await login(winnerPw)).statusCode, 200);
