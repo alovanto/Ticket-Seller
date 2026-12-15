@@ -160,6 +160,7 @@ Dùng `DECRBY` trừ số vé còn lại; nếu kết quả âm thì hoàn lại
 | GET | `/api/events/:id` | Chi tiết + loại vé còn lại | Không |
 | POST | `/api/orders` | Giữ chỗ, tạo đơn (held) | Có |
 | POST | `/api/orders/:id/pay` | Thanh toán (giả lập) | Có |
+| GET | `/api/orders` | Đơn của mình, phân trang bằng con trỏ (phase 7) | Có |
 | GET | `/api/orders/:id` | Trạng thái đơn | Có |
 | GET | `/api/tickets` | Vé đã mua của mình | Có |
 

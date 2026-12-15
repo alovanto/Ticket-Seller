@@ -10,6 +10,8 @@ import { AppError } from "../errors.ts";
 
 export const HOLD_MINUTES = 10; // giữ chỗ 10 phút, quá hạn worker (phase 4) nhả vé
 export const MAX_TICKETS_PER_ORDER = 10; // tổng số vé tối đa mỗi đơn (chống gom vé)
+export const ORDERS_PAGE_DEFAULT = 20; // "Đơn của tôi": số đơn mỗi lần tải
+export const ORDERS_PAGE_MAX = 50; // client xin nhiều hơn -> 400, không cho kéo cả kho đơn một lần
 
 // "Tên" của khóa advisory dùng cho việc giữ chỗ theo user (số tự đặt, chỉ cần không trùng
 // với chỗ khác dùng advisory lock dạng 2 số). Migration runner dùng dạng 1 số nên không đụng nhau.
@@ -23,6 +25,11 @@ export type OrderView = {
   total: number;
   expires_at: Date;
   created_at: Date;
+  event_id: number;
+  event_name: string; // tên HIỆN TẠI của sự kiện (không chụp lại như giá): đổi tên thì đơn cũ hiện tên mới
+  // Lần thanh toán mới nhất, null = chưa thanh toán lần nào. Client hỏi lại sau 202 nhìn vào đây để phân biệt
+  // "đang xác nhận" (processing) với "đã có kết luận thất bại, thử thẻ khác" (failed): cả hai đơn đều vẫn 'held'.
+  latest_payment: { status: "processing" | "succeeded" | "failed"; failure_code: string | null } | null;
   items: { ticket_type_id: number; name: string; qty: number; unit_price: number }[];
 };
 
@@ -70,10 +77,25 @@ function requestHashOf(items: OrderItemInput[]): string {
 }
 
 // ---------------------------------------------------------------------------
-// Đọc đơn kèm các dòng vé
+// Đọc đơn kèm các dòng vé và sự kiện
+//
+// min(e.id), min(e.name): mọi dòng vé của một đơn cùng MỘT sự kiện (luật MIXED_EVENTS),
+// nên min chỉ là cách lấy giá trị duy nhất đó ra khỏi nhóm GROUP BY.
+//
+// latest_payment đọc trong CÙNG câu lệnh với o.status, không tách thành câu SELECT thứ hai:
+// một câu lệnh nhìn DB tại MỘT thời điểm. Tách ra thì kết quả thanh toán có thể được ghi đúng
+// giữa hai lần đọc -> client thấy cặp vô lý "đơn held + thanh toán succeeded".
+// Lần có id lớn nhất luôn là lần hiện tại: có lần processing/succeeded thì không tạo được lần mới
+// (uq_payments_order_active).
 // ---------------------------------------------------------------------------
 const ORDER_SELECT = `
   SELECT o.id, o.status, o.total, o.expires_at, o.created_at, o.request_hash,
+         min(e.id) AS event_id, min(e.name) AS event_name,
+         (SELECT json_build_object('status', p.status, 'failure_code', p.failure_code)
+            FROM payments p
+           WHERE p.order_id = o.id
+           ORDER BY p.id DESC
+           LIMIT 1) AS latest_payment,
          COALESCE(
            json_agg(json_build_object(
              'ticket_type_id', oi.ticket_type_id,
@@ -85,7 +107,8 @@ const ORDER_SELECT = `
          ) AS items
     FROM orders o
     LEFT JOIN order_items  oi ON oi.order_id = o.id
-    LEFT JOIN ticket_types tt ON tt.id = oi.ticket_type_id`;
+    LEFT JOIN ticket_types tt ON tt.id = oi.ticket_type_id
+    LEFT JOIN events       e  ON e.id = tt.event_id`;
 
 function toView({ request_hash: _hidden, ...view }: OrderRow): OrderView {
   return view; // không trả vân tay ra ngoài
@@ -98,6 +121,40 @@ export async function getOrderForUser(userId: number, orderId: number): Promise<
     [userId, orderId],
   );
   return rows[0] ? toView(rows[0]) : null;
+}
+
+// ---------------------------------------------------------------------------
+// "Đơn của tôi": mới nhất trước, phân trang bằng CON TRỎ (keyset), không dùng OFFSET.
+//
+// Con trỏ = id đơn cuối client đã thấy -> "cho tôi các đơn CŨ HƠN đơn này". Đơn mới
+// chen vào đầu danh sách giữa 2 lần tải không làm xê dịch phần còn lại: không lặp, không sót.
+// (OFFSET đếm theo vị trí: có đơn mới là mọi đơn lùi một bậc, trang sau bị lặp.)
+//
+// Con trỏ do client gửi nên có thể là bất kỳ số nào, kể cả id đơn của người khác. Vô hại:
+// nó chỉ là một mốc so sánh, điều kiện user_id = người gọi luôn nằm trong câu truy vấn.
+//
+// Lấy DƯ một đơn (limit + 1) để biết còn trang sau không mà khỏi phải count(*) cả bảng.
+// Chọn id của trang trong câu con TRƯỚC rồi mới JOIN: chỉ gom dòng vé cho đúng số đơn cần trả.
+// ---------------------------------------------------------------------------
+export async function listOrdersForUser(
+  userId: number,
+  page: { limit: number; before?: number | undefined },
+): Promise<{ orders: OrderView[]; next_cursor: number | null }> {
+  const { rows } = await pool.query<OrderRow>(
+    `${ORDER_SELECT}
+      WHERE o.id IN (
+        SELECT id FROM orders
+         WHERE user_id = $1 AND ($2::bigint IS NULL OR id < $2)
+         ORDER BY id DESC
+         LIMIT $3
+      )
+      GROUP BY o.id
+      ORDER BY o.id DESC`,
+    [userId, page.before ?? null, page.limit + 1],
+  );
+  const orders = rows.slice(0, page.limit).map(toView);
+  const last = orders.at(-1);
+  return { orders, next_cursor: rows.length > page.limit && last ? last.id : null };
 }
 
 async function findOrderByKey(userId: number, idempotencyKey: string): Promise<OrderRow | null> {
@@ -210,7 +267,8 @@ async function reserveAndCreate(
     );
   }
 
-  const reserved: { ticket_type_id: number; name: string; qty: number; unit_price: number; event_id: number }[] = [];
+  const reserved: { ticket_type_id: number; name: string; qty: number; unit_price: number }[] = [];
+  const events = new Map<number, string>(); // id -> tên các sự kiện có trong đơn
 
   for (const item of items) {
     // CHÌA KHÓA chống bán quá vé: trừ vé CHỈ KHI còn đủ, trong cùng một câu lệnh.
@@ -219,7 +277,7 @@ async function reserveAndCreate(
     // Đồng thời lấy GIÁ từ DB (không bao giờ tin giá client gửi lên).
     // Kiểm tra "sự kiện chưa diễn ra" cũng nằm TRONG câu này (không SELECT riêng trước):
     // kiểm tra và trừ vé là một thao tác duy nhất, không có khe hở thời gian ở giữa.
-    const { rows } = await client.query<{ id: number; name: string; price: number; event_id: number }>(
+    const { rows } = await client.query<{ id: number; name: string; price: number; event_id: number; event_name: string }>(
       `UPDATE ticket_types tt
           SET sold_qty = tt.sold_qty + $2
          FROM events e
@@ -229,21 +287,24 @@ async function reserveAndCreate(
           AND e.starts_at > now()
           AND tt.price IS NOT NULL
           AND tt.sold_qty + $2 <= tt.total_qty
-        RETURNING tt.id, tt.name, tt.price, tt.event_id`,
+        RETURNING tt.id, tt.name, tt.price, tt.event_id, e.name AS event_name`,
       [item.ticket_type_id, item.qty],
     );
     const row = rows[0];
     if (!row) throw await explainReserveFailure(client, item); // -> ROLLBACK cả đơn
-    reserved.push({ ticket_type_id: row.id, name: row.name, qty: item.qty, unit_price: row.price, event_id: row.event_id });
+    reserved.push({ ticket_type_id: row.id, name: row.name, qty: item.qty, unit_price: row.price });
+    events.set(row.event_id, row.event_name);
   }
 
-  if (new Set(reserved.map((r) => r.event_id)).size > 1) {
+  const [event, ...otherEvents] = events;
+  if (!event) throw new Error("Đơn không có dòng vé nào"); // schema minItems đã chặn từ trước
+  if (otherEvents.length > 0) {
     throw new AppError(400, "MIXED_EVENTS", "Mỗi đơn chỉ được chứa vé của MỘT sự kiện");
   }
 
   const total = reserved.reduce((sum, r) => sum + r.unit_price * r.qty, 0);
 
-  const { rows: orderRows } = await client.query<Omit<OrderView, "items">>(
+  const { rows: orderRows } = await client.query<Omit<OrderView, "items" | "event_id" | "event_name" | "latest_payment">>(
     `INSERT INTO orders (user_id, total, idempotency_key, request_hash, expires_at)
      VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5))
      RETURNING id, status, total, expires_at, created_at`,
@@ -261,7 +322,10 @@ async function reserveAndCreate(
 
   return {
     ...order,
-    items: reserved.map(({ event_id: _e, ...item }) => item),
+    event_id: event[0],
+    event_name: event[1],
+    latest_payment: null, // đơn vừa tạo, chưa thể có lần thanh toán nào
+    items: reserved,
   };
 }
 

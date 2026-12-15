@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup màu: hướng C, Áp phích</title>
+<!--
+  MOCKUP MÀU đã chọn cho Phase 7 (2026-12-15): hướng C "Áp phích". Nguồn cho màu, chữ, đường kẻ, cỡ chữ.
+  Bố cục và luật từng màn hình vẫn theo 01..07. Không chép HTML/CSS ở đây vào web/.
+  File không tải font từ Internet: máy chưa cài Be Vietnam Pro sẽ thấy font hệ thống thay thế.
+-->
+<style>
+body{margin:0}
+.board{width:1280px;box-sizing:border-box;padding:56px;display:flex;flex-direction:column;gap:40px;line-height:1.5;font-size:15px}
+.intro{display:flex;flex-direction:column;gap:8px}.intro .k{font-size:13px}.intro h1{margin:0}.intro p{margin:0;max-width:880px}
+.row{display:flex;gap:40px;align-items:flex-start}
+.cap{font-size:13px;margin-bottom:8px}
+.site{box-sizing:border-box;overflow:hidden}
+.desk{width:800px}.phone{width:360px}
+.nav{display:flex;align-items:center;gap:22px;padding:14px 28px}.nav .sp{flex-grow:1}.nav a{text-decoration:none}
+.menu{display:none;font:inherit;min-height:44px;padding:0 14px}
+.phone .nav{padding:10px 16px}.phone .nav a:not(.logo){display:none}.phone .menu{display:inline-flex;align-items:center}
+main{padding:28px;display:flex;flex-direction:column;gap:22px}
+.phone main{padding:18px;gap:18px}
+.back{font-size:14px}
+.hero{display:flex;gap:24px;align-items:stretch}.ht{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.phone .hero{flex-direction:column;gap:14px}
+.date{display:flex;flex-direction:column;justify-content:center;min-width:130px;box-sizing:border-box}
+.phone .date{flex-direction:row;align-items:baseline;gap:10px;min-width:0}
+h2{margin:0}.meta,.desc,.hint{margin:0}
+.tt{display:grid;grid-template-columns:1fr 110px 150px;align-items:center;gap:16px;padding:12px 0}
+.tt.th{padding:6px 0;font-size:12px}
+.n{display:flex;flex-direction:column}
+.phone .tt{grid-template-columns:1fr auto;gap:4px 12px}.phone .tt .left{grid-column:1;grid-row:2}.phone .tt .step{grid-column:2;grid-row:1 / span 2}.phone .tt.th{display:none}
+.step{display:flex;align-items:center}.step button{width:44px;height:44px;cursor:pointer}.step button:disabled{cursor:not-allowed}.step output{width:40px;text-align:center;font-variant-numeric:tabular-nums}
+.sum{display:flex;align-items:center;gap:20px}.sum .lbl{flex-grow:1}
+.phone .sum{flex-wrap:wrap;gap:8px 12px}.phone .sum .primary{width:100%}
+.primary{min-height:48px;padding:0 28px;cursor:pointer}
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.notes h3{margin:0 0 10px}.notes ul{margin:0;padding-left:18px}.notes li{margin:4px 0}
+.sw{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:13px}.sw i{width:30px;height:30px;display:inline-block;flex-shrink:0}
+pre{margin:0;padding:12px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:hidden}
+.toast{display:flex;gap:12px;align-items:center;padding:10px 14px;margin:8px 0;font-size:14px}.toast span{flex-grow:1}.toast button{min-width:44px;min-height:44px;font:inherit;background:none;border:0;color:inherit}
+.fdemo{margin-top:8px;min-height:44px;padding:0 18px;font:inherit}
+.board{background:#f0f0ec;color:#0a0a0a;font-family:"Be Vietnam Pro",system-ui,sans-serif}
+.intro h1,.notes h3,h2{font-weight:800;letter-spacing:-.03em}.intro h1{font-size:52px;line-height:1}.intro .k,.cap{color:#555}
+.site{background:#fff;border:3px solid #0a0a0a}
+.nav{border-bottom:3px solid #0a0a0a}.nav a{color:#0a0a0a;font-weight:600}.logo{font-weight:800;letter-spacing:-.02em;font-size:17px}
+.nav a.cur{background:#0a0a0a;color:#fff;padding:4px 10px}
+.menu{background:#0a0a0a;color:#fff;border:0;font-weight:600}
+.back{color:#1d3cff;font-weight:600}
+.date{background:#1d3cff;color:#fff;padding:12px 16px}
+.date .d{font-size:64px;line-height:.9;font-weight:800;letter-spacing:-.04em}.date .m{font-size:12px;font-weight:600;letter-spacing:.06em}
+h2{font-size:64px;line-height:1.15}.phone h2{font-size:42px}
+.meta{font-weight:600}.desc{color:#222}.hint{color:#555;font-size:13px}
+.types{border-top:3px solid #0a0a0a}.tt{border-bottom:1px solid #0a0a0a}.tt.th{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.n b{font-size:18px;font-weight:800}.p,.left{font-variant-numeric:tabular-nums}
+.low{color:#1d3cff;font-weight:800}.off{color:#8c8c8c}.off b{text-decoration:line-through}
+.step button{background:#fff;border:2px solid #0a0a0a;color:#0a0a0a;font:800 20px "Be Vietnam Pro",sans-serif}.step button:disabled{border-color:#d0d0d0;color:#bdbdbd}
+.step output{font-weight:800;font-size:18px}
+.sum{border-top:3px solid #0a0a0a;padding-top:16px}.sum strong{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.primary{background:#1d3cff;color:#fff;border:0;font:800 17px "Be Vietnam Pro",sans-serif}
+:focus-visible,.fdemo{outline:3px solid #1d3cff;outline-offset:3px}
+pre{background:#fff;border:2px solid #0a0a0a}
+.toast{background:#fff;border:2px solid #0a0a0a}.toast.err{border-left:8px solid #0a0a0a}
+.fdemo{background:#fff;border:2px solid #0a0a0a;color:#0a0a0a;font-weight:600}
+</style>
+</head>
+<body>
+<div class="board">
+<div class="intro"><div class="k">Phase 7 · Mockup màu · việc 7.2.9 · cùng trang Chi tiết sự kiện, cùng dữ liệu</div>
+<h1>Hướng C · Áp phích</h1><p>Như áp phích hòa nhạc kiểu Thụy Sĩ: trắng, đen, một màu xanh cô-ban. Chữ thật to, đường kẻ dày, lưới rõ. Không trang trí, chỉ có chữ và nhịp.</p></div>
+<div class="row">
+<div><div class="cap">Máy tính (800px)</div>
+<div class="site desk">
+<nav class="nav"><a class="logo" href="#">TICKET SELLER</a><span class="sp"></span><a class="cur" href="#">Sự kiện</a><a href="#">Vé của tôi</a><a href="#">Đơn của tôi</a><a href="#">Tài khoản</a><button class="menu">Menu</button></nav>
+<main>
+<a class="back" href="#">← Tất cả sự kiện</a>
+<div class="hero"><div class="date"><span class="d">08</span><span class="m">THG 1 · 2027</span><span class="m">THỨ SÁU 20:00</span></div>
+<div class="ht"><h2>Rock Night 2026</h2><p class="meta">SVĐ Mỹ Đình, Hà Nội · Cổng mở 18:00</p></div></div>
+<p class="desc">Đêm nhạc rock ngoài trời với 6 ban nhạc. Vé đã mua không hoàn tiền. Mỗi đơn tối đa 10 vé.</p>
+<div class="types">
+<div class="tt th"><div>Loại vé</div><div>Còn lại</div><div>Số lượng</div></div>
+<div class="tt"><div class="n"><b>VIP</b><span class="p">2.500.000 đ</span></div><div class="left">còn 12</div><div class="step"><button aria-label="Bớt 1 vé VIP" disabled>−</button><output>0</output><button aria-label="Thêm 1 vé VIP">+</button></div></div>
+<div class="tt"><div class="n"><b>Thường</b><span class="p">900.000 đ</span></div><div class="left low">còn 2</div><div class="step"><button aria-label="Bớt 1 vé Thường">−</button><output>2</output><button aria-label="Thêm 1 vé Thường" disabled>+</button></div></div>
+<div class="tt off"><div class="n"><b>Đứng</b><span class="p">500.000 đ</span></div><div class="left">Hết vé</div><div class="step"><button disabled>−</button><output>0</output><button disabled>+</button></div></div>
+</div>
+<div class="sum"><div class="lbl">Tạm tính · 2 vé</div><strong>1.800.000 đ</strong><button class="primary">Giữ chỗ</button></div>
+<p class="hint">Giữ chỗ 10 phút. Chưa trừ tiền cho tới khi bạn thanh toán.</p>
+</main>
+</div></div>
+<div><div class="cap">Điện thoại (360px)</div>
+<div class="site phone">
+<nav class="nav"><a class="logo" href="#">TICKET SELLER</a><span class="sp"></span><a class="cur" href="#">Sự kiện</a><a href="#">Vé của tôi</a><a href="#">Đơn của tôi</a><a href="#">Tài khoản</a><button class="menu">Menu</button></nav>
+<main>
+<a class="back" href="#">← Tất cả sự kiện</a>
+<div class="hero"><div class="date"><span class="d">08</span><span class="m">THG 1 · 2027</span><span class="m">THỨ SÁU 20:00</span></div>
+<div class="ht"><h2>Rock Night 2026</h2><p class="meta">SVĐ Mỹ Đình, Hà Nội · Cổng mở 18:00</p></div></div>
+<p class="desc">Đêm nhạc rock ngoài trời với 6 ban nhạc. Vé đã mua không hoàn tiền. Mỗi đơn tối đa 10 vé.</p>
+<div class="types">
+<div class="tt th"><div>Loại vé</div><div>Còn lại</div><div>Số lượng</div></div>
+<div class="tt"><div class="n"><b>VIP</b><span class="p">2.500.000 đ</span></div><div class="left">còn 12</div><div class="step"><button aria-label="Bớt 1 vé VIP" disabled>−</button><output>0</output><button aria-label="Thêm 1 vé VIP">+</button></div></div>
+<div class="tt"><div class="n"><b>Thường</b><span class="p">900.000 đ</span></div><div class="left low">còn 2</div><div class="step"><button aria-label="Bớt 1 vé Thường">−</button><output>2</output><button aria-label="Thêm 1 vé Thường" disabled>+</button></div></div>
+<div class="tt off"><div class="n"><b>Đứng</b><span class="p">500.000 đ</span></div><div class="left">Hết vé</div><div class="step"><button disabled>−</button><output>0</output><button disabled>+</button></div></div>
+</div>
+<div class="sum"><div class="lbl">Tạm tính · 2 vé</div><strong>1.800.000 đ</strong><button class="primary">Giữ chỗ</button></div>
+<p class="hint">Giữ chỗ 10 phút. Chưa trừ tiền cho tới khi bạn thanh toán.</p>
+</main>
+</div></div>
+</div>
+<div class="notes">
+<div><h3>Màu</h3>
+<div class="sw"><i style="background:#ffffff;border:1px solid #888"></i><span>#ffffff · Nền</span></div>
+<div class="sw"><i style="background:#0a0a0a;border:1px solid #888"></i><span>#0a0a0a · Mực, đường kẻ</span></div>
+<div class="sw"><i style="background:#1d3cff;border:1px solid #888"></i><span>#1d3cff · Xanh cô-ban: nút chính, ngày, sắp hết</span></div>
+<div class="sw"><i style="background:#f0f0ec;border:1px solid #888"></i><span>#f0f0ec · Nền ngoài</span></div>
+<h3 style="margin-top:16px">Độ tương phản (WCAG cần ≥ 4.5)</h3><ul>
+<li>Chữ chính trên trắng: <b>19.8 : 1</b> ✓ đạt</li>
+<li>Chữ phụ trên trắng: <b>7.5 : 1</b> ✓ đạt</li>
+<li>Chữ trắng trên nút xanh: <b>6.7 : 1</b> ✓ đạt</li>
+<li>Xanh trên trắng (link): <b>6.7 : 1</b> ✓ đạt</li>
+</ul></div>
+<div><h3>Chữ và Pico.css</h3><p style="margin:0 0 10px">Chỉ một font: Be Vietnam Pro, do người Việt thiết kế riêng cho dấu tiếng Việt. Độ đậm 800 cho tiêu đề, 400 cho chữ thường.</p>
+<pre>:root {
+  --pico-font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  --pico-background-color: #fff;
+  --pico-color: #0a0a0a;
+  --pico-primary-background: #1d3cff;
+  --pico-primary-inverse: #fff;
+  --pico-border-radius: 0;
+  --pico-box-shadow: none;
+}</pre>
+<p style="margin:10px 0 0;font-size:13px">Tên biến sẽ đối chiếu lại với file Pico thật ở việc 7.5.2. Font tự host trong web/fonts/, không gọi Google Fonts.</p></div>
+<div><h3>Hợp</h3><ul><li>Rõ ràng nhất, dễ đọc nhất trên điện thoại.</li><li>Một font, dấu tiếng Việt đẹp nhất trong 3 hướng.</li><li>Dễ làm bằng Pico: chủ yếu đổi biến, ít CSS riêng.</li></ul>
+<h3 style="margin-top:16px">Không hợp</h3><ul><li>Dễ thành "trống" và nhạt nếu chữ không đủ to.</li><li>Cá tính dựa hoàn toàn vào cỡ chữ và đường kẻ, không có họa tiết.</li><li>Màu xanh dùng quá nhiều chỗ sẽ mất tác dụng nhấn.</li></ul>
+<h3 style="margin-top:16px">Thông báo, viền focus</h3>
+<div class="toast err" role="alert"><span>Loại vé Thường chỉ còn 1 vé. Đã giảm số bạn chọn.</span><button aria-label="Đóng thông báo">×</button></div>
+<div class="toast"><span>Đã giữ chỗ. Còn 10:00 để thanh toán.</span></div>
+<button class="fdemo">Nút đang được chọn bằng phím Tab</button></div>
+</div>
+</div>
+</body>
+</html>

@@ -13,8 +13,9 @@
 | Bước | Nội dung | Trạng thái |
 | --- | --- | --- |
 | 7.1 | User flow + cấu trúc nội dung (§3, §4 file này) | ✅ Duyệt 2026-12-14 |
-| 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6) | 📝 Đang làm |
-| 7.3 → 7.13 | Xem §2 | ⏳ Chưa làm |
+| 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6), mockup màu (§7) | ✅ Duyệt 2026-12-15 |
+| 7.3 | API còn thiếu (§5) | ✅ Xong 2026-12-15 |
+| 7.4 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
 
@@ -218,7 +219,21 @@ web/
   js/pages/             mỗi màn hình một file
 ```
 Không dùng framework CSS, font hay JS từ CDN: CSP đóng chặt được, không phụ thuộc bên thứ ba (chuỗi cung ứng),
-không lộ IP người xem. Dùng font hệ điều hành.
+không lộ IP người xem. Font **tự host** trong `web/fonts/` (trước đây ghi "font hệ điều hành", đổi khi chọn hướng C).
+
+**Hướng thị giác: C "Áp phích"** (chốt 2026-12-15, bản vẽ `docs/wireframes/08-mockup-mau.html`). Trắng, đen, **một** màu nhấn;
+chữ rất to, đường kẻ dày, góc vuông; không gradient, không đổ bóng, không emoji.
+
+| Biến | Giá trị | Dùng cho |
+| --- | --- | --- |
+| nền trang / nền ngoài | `#ffffff` / `#f0f0ec` | |
+| mực | `#0a0a0a` | chữ, đường kẻ 3px (khối) và 1px (hàng) |
+| chữ phụ | `#555555` | ghi chú, gợi ý |
+| màu nhấn | `#1d3cff` | **chỉ**: nút chính, link, ngày sự kiện, "sắp hết", viền focus |
+| font | Be Vietnam Pro 400 / 600 / 800, dự phòng `system-ui` | 800 cho tiêu đề, giá, số lượng. Tiêu đề `line-height` ≥ 1.15: thấp hơn thì dấu tiếng Việt chồng (Ế, Ỗ) dính dòng bên cạnh |
+
+Độ tương phản các cặp chữ chính đều ≥ 6,6 : 1 (WCAG cần 4,5). Tải font và Pico.css: **hỏi người dùng trước** (7.5.2);
+tên biến `--pico-*` trong bản vẽ phải đối chiếu với file Pico thật.
 
 **"Race condition" phía frontend:**
 
@@ -307,19 +322,19 @@ bảng mã lỗi → câu hiển thị.
 | ✅ 2026-12-14 | 7.2.5 | Thanh toán: đồng hồ, 201 / 202 / 402, "hết giờ nhưng đang xác nhận" (§5) | AI → Bạn | Bạn duyệt |
 | ✅ 2026-12-15 | 7.2.6 | Vé của tôi + Đơn của tôi | AI → Bạn | Bạn duyệt |
 | ✅ 2026-12-15 | 7.2.7 | Tài khoản (đổi mật khẩu, đăng xuất mọi thiết bị, `SESSION_REVOKED`) | AI → Bạn | Bạn duyệt |
-| ⬜ | 7.2.9 | **Mockup có màu** trang chi tiết sự kiện: 2–3 hướng thị giác (font, màu, nhịp khoảng cách) trên nền Pico.css, tránh kiểu giao diện AI quen thuộc (nền gradient tím, thẻ bo tròn đổ bóng, emoji) | AI → Bạn | Bạn chọn một hướng; ghi biến màu/chữ vào §7 |
+| ✅ 2026-12-15 | 7.2.9 | **Mockup có màu** trang chi tiết sự kiện: 2–3 hướng thị giác (font, màu, nhịp khoảng cách) trên nền Pico.css, tránh kiểu giao diện AI quen thuộc (nền gradient tím, thẻ bo tròn đổ bóng, emoji) | AI → Bạn | Bạn chọn một hướng; ghi biến màu/chữ vào §7 *Chọn hướng C "Áp phích" (người dùng giao AI chọn), xem §7 và `docs/wireframes/08-mockup-mau.html`* |
 | ✅ 2026-12-15 | 7.2.8 | Chốt nhóm: ghi wireframe vào §6, bảng tổng mã lỗi → câu hiển thị | AI → Bạn | §0 dòng 7.2 thành ✅. **Từ đây mới được viết code FE** |
 
 ### Nhóm 7.3: API còn thiếu (backend, chỉ đọc, mỗi API một việc)
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.3.1 | `GET /api/orders`: đơn của người gọi, mới nhất trước, **phân trang bằng con trỏ**: `limit` (mặc định 20, tối đa 50), `before` = id đơn cuối đã thấy; `WHERE user_id = $1 AND id < $2 ORDER BY id DESC`; trả `next_cursor` | AI | Test: chỉ thấy đơn của mình (sửa con trỏ thành id người khác cũng không lộ gì), chưa đăng nhập → 401, có đơn mới chen vào giữa 2 lần lấy thì không lặp, không sót. `npm run check` đạt |
-| ⬜ | 7.3.2 | Đơn trả kèm `event_id`, `event_name` (cả `GET /api/orders/:id` và danh sách) | AI | Test đạt; schema response có trường mới |
-| ⬜ | 7.3.3 | Đơn trả kèm `latest_payment` (§5 mục 5) | AI | Test: sau đối soát `failed`, đơn vẫn `held` nhưng `latest_payment.status = failed` |
-| ⬜ | 7.3.4 | `min_price` trong danh sách sự kiện (đã chọn ở 7.1.4) | AI | Test đạt |
-| ⬜ | 7.3.5 | Bạn tự gọi thử các API mới bằng `curl` theo hướng dẫn | Cùng | Bạn thấy đúng JSON như wireframe cần |
-| ⬜ | 7.3.6 | Chốt nhóm: README, playbook | AI | `npm run check` "✔ Tất cả đạt." |
+| ✅ 2026-12-15 | 7.3.1 | `GET /api/orders`: đơn của người gọi, mới nhất trước, **phân trang bằng con trỏ**: `limit` (mặc định 20, tối đa 50), `before` = id đơn cuối đã thấy; `WHERE user_id = $1 AND id < $2 ORDER BY id DESC`; trả `next_cursor` | AI | Test: chỉ thấy đơn của mình (sửa con trỏ thành id người khác cũng không lộ gì), chưa đăng nhập → 401, có đơn mới chen vào giữa 2 lần lấy thì không lặp, không sót. `npm run check` đạt. *Không thêm index: đo trên 200.000 đơn, khách 2.000 đơn mất 0,4 ms với index sẵn có* |
+| ✅ 2026-12-15 | 7.3.2 | Đơn trả kèm `event_id`, `event_name` (cả `GET /api/orders/:id` và danh sách) | AI | Test đạt; schema response có trường mới. *Tên là tên hiện tại của sự kiện, không chụp lại như giá* |
+| ✅ 2026-12-15 | 7.3.3 | Đơn trả kèm `latest_payment` (§5 mục 5) | AI | Test: sau đối soát `failed`, đơn vẫn `held` nhưng `latest_payment.status = failed`. *`failure_code` là mã chữ thường (`card_declined`), khác mã lỗi 402 viết hoa (`CARD_DECLINED`): FE dùng chung một bảng câu chữ, đổi về một kiểu trước khi tra* |
+| ✅ 2026-12-15 | 7.3.4 | `min_price` trong danh sách sự kiện (đã chọn ở 7.1.4) | AI | Test đạt. *Tính mọi loại vé có giá, kể cả loại đã hết (người dùng chọn 2026-12-15)* |
+| ⏭️ dời | 7.3.5 | Bạn tự gọi thử các API mới bằng `curl` theo hướng dẫn | Cùng | Bạn thấy đúng JSON như wireframe cần *Dời: thử trên giao diện thật ở 7.8 và 7.9* |
+| ✅ 2026-12-15 | 7.3.6 | Chốt nhóm: README, playbook | AI | `npm run check` "✔ Tất cả đạt." |
 
 ### Nhóm 7.4: Nginx đứng trước (hạ tầng)
 

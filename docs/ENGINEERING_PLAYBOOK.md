@@ -313,7 +313,7 @@ api/src/
   auth/session.ts          phiên: tạo, requireUser, thu hồi, cookie
   security.ts              registerRequestGuards
   routes/events.ts         GET /api/events, /api/events/:id
-  routes/orders.ts         POST /api/orders, GET /api/orders/:id
+  routes/orders.ts         POST /api/orders, GET /api/orders (danh sách), GET /api/orders/:id
   routes/payments.ts       POST /api/orders/:id/pay, GET /api/tickets
   services/orders.ts       nghiệp vụ giữ chỗ
   services/payments.ts     thanh toán 3 bước
@@ -624,6 +624,11 @@ mọi kịch bản của luật cũ** (idempotency) xem chúng còn đúng khôn
   **Không bao giờ** "tìm theo id rồi kiểm tra chủ".
 - Đơn của người khác trả 404 **giống hệt từng byte** đơn không tồn tại. Có test so sánh hai body.
 - Áp dụng cho **mọi** endpoint sau này (`/api/orders/:id/pay`, `/api/tickets`…).
+- **Danh sách + con trỏ** (`listOrdersForUser`): `before` do client gửi, có thể là id đơn của người khác. Không cần kiểm tra
+  con trỏ thuộc về ai, vì `user_id = $1` luôn nằm trong câu truy vấn. API danh sách **luôn** có `limit` với cận trên.
+  Dùng con trỏ (`id < $2`), không `OFFSET`: đơn mới chen vào đầu không làm lặp hay sót đơn.
+- **Thêm trường vào đơn phải sửa 2 chỗ:** `ORDER_SELECT` (xem, danh sách, gửi lại, thanh toán) và giá trị trả về của
+  `reserveAndCreate` (đơn vừa tạo). `order-event.test.ts` so sánh mọi đường, lệch là đỏ.
 
 ### 6.8 CSRF và DNS rebinding (`security.ts`)
 **CSRF:** trang `evil.example` tự gửi form tới API, và trình duyệt **tự đính kèm cookie** của nạn nhân.
@@ -699,6 +704,9 @@ bảng tổng hợp cho báo cáo. **Đừng tối ưu sớm:** 10 triệu đơn
 
 **Đơn hết hạn trong lúc đang thanh toán:** bắt đầu trước hạn thì vẫn hoàn tất (tiền đã trừ → phải giao vé).
 Hệ quả cho phase 4: worker **không được** nhả vé của đơn đang có payment `processing`.
+
+**Đọc đơn kèm `latest_payment`** (7.3.3): nằm trong **cùng một câu SQL** với `orders.status` (`ORDER_SELECT`). Tách thành hai câu đọc
+thì kết quả có thể được ghi đúng ở giữa → client thấy "đơn held + thanh toán succeeded". Có test hỏi liên tục trong lúc trả tiền.
 
 **Ports & Adapters:** service chỉ biết `PaymentGateway`. Thêm cổng thật = thêm adapter + một nhánh trong
 `payments/index.ts`. Adapter phải phân biệt "thất bại" với "không biết", và gửi `idempotencyKey` sang cổng.

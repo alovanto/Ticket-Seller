@@ -39,6 +39,37 @@ describe("GET /api/events", () => {
   });
 });
 
+describe("GET /api/events: min_price (giá niêm yết thấp nhất)", () => {
+  async function minPrices(): Promise<Record<string, number | null>> {
+    const res = await app.inject({ method: "GET", url: "/api/events" });
+    assert.equal(res.statusCode, 200, res.body);
+    return Object.fromEntries(
+      res.json().events.map((e: { name: string; min_price: number | null }) => [e.name, e.min_price]),
+    );
+  }
+
+  it("mỗi sự kiện đúng giá thấp nhất của CHÍNH nó", async () => {
+    await adminPool.query("UPDATE ticket_types SET price = 150000 WHERE event_id = 2 AND name = 'Silver'");
+    assert.deepEqual(await minPrices(), { "Rock Night 2026": 300_000, "Acoustic Chill": 150_000 });
+  });
+
+  it("loại rẻ nhất đã HẾT vé -> giá không đổi", async () => {
+    await adminPool.query("UPDATE ticket_types SET total_qty = 0 WHERE event_id = 1 AND name = 'Standard'");
+    assert.equal((await minPrices())["Rock Night 2026"], 300_000);
+  });
+
+  it("loại chưa có giá bị bỏ qua; cả sự kiện chưa có giá -> null, không phải 0", async () => {
+    await adminPool.query("UPDATE ticket_types SET price = NULL WHERE event_id = 1 AND name = 'Standard'");
+    await adminPool.query("UPDATE ticket_types SET price = NULL WHERE event_id = 2");
+    assert.deepEqual(await minPrices(), { "Rock Night 2026": 500_000, "Acoustic Chill": null });
+  });
+
+  it("sự kiện chưa có loại vé nào vẫn hiện trong danh sách, min_price null", async () => {
+    await adminPool.query("DELETE FROM ticket_types WHERE event_id = 2");
+    assert.deepEqual(await minPrices(), { "Rock Night 2026": 300_000, "Acoustic Chill": null });
+  });
+});
+
 describe("Sự kiện đã diễn ra", () => {
   it("bị ẩn khỏi danh sách, nhưng xem chi tiết VẪN được (chỉ là không mua được)", async () => {
     await adminPool.query("UPDATE events SET starts_at = now() - interval '1 hour' WHERE id = 1");

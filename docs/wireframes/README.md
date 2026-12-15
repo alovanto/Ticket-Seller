@@ -5,7 +5,7 @@ Mở file `.html` bằng trình duyệt để xem (không cần server, không t
 
 > **Đây là bản vẽ, không phải code.** Không chép HTML/CSS ở đây vào `web/`. Code trong `web/` phải khớp
 > **nội dung** của bản vẽ: bố cục, cây DOM, dữ liệu lấy từ đâu, 5 trạng thái, bảng mã lỗi → câu hiển thị, luật.
-> Màu, font, khoảng cách thật do bước mockup (việc 7.2.9) quyết, không theo màu xám ở đây.
+> Màu, font, khoảng cách thật theo `08-mockup-mau.html` và `docs/FRONTEND_PLAN.md` §7, không theo màu xám ở file 01–07.
 
 | File | Màn hình | URL | Điểm chính |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ Mở file `.html` bằng trình duyệt để xem (không cần server, không t
 | [05-thanh-toan.html](05-thanh-toan.html) | Thanh toán | `#/orders/:id` | Máy trạng thái 6 bộ mặt; đồng hồ theo giờ server; luật mã chống trùng |
 | [06-don-va-ve-cua-toi.html](06-don-va-ve-cua-toi.html) | Đơn của tôi, Vé của tôi | `#/orders`, `#/tickets` | Phân trang con trỏ; mã vé che mặc định |
 | [07-tai-khoan.html](07-tai-khoan.html) | Tài khoản | `#/account` | Đổi mật khẩu (nhập lại mật khẩu cũ), đăng xuất mọi thiết bị có xác nhận |
+| [08-mockup-mau.html](08-mockup-mau.html) | **Mockup màu** (trang chi tiết sự kiện) | — | Hướng C "Áp phích": nguồn cho màu, chữ, đường kẻ của **mọi** màn hình |
 
 ## Danh sách tự kiểm tra khi viết hoặc duyệt code một màn hình
 

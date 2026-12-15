@@ -64,6 +64,7 @@ describe("Header X-User-Id không còn tác dụng", () => {
     const fake = { "x-user-id": "7" };
     const results = await Promise.all([
       hold(fake),
+      app.inject({ method: "GET", url: "/api/orders", headers: fake }),
       app.inject({ method: "GET", url: "/api/orders/1", headers: fake }),
       app.inject({
         method: "POST",

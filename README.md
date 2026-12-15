@@ -80,10 +80,11 @@ làm **trước** Phase 6 (Redis) theo lựa chọn ngày 2026-12-11. Kế hoạ
 
 **Chống dò mật khẩu** (đăng nhập, đổi mật khẩu, đăng ký): thử sai nhiều lần từ cùng một IP → `429 TOO_MANY_ATTEMPTS` kèm header `Retry-After` (số giây phải chờ). Sai từ 5 lần phải chờ 1s, 2s, 4s...; sai 10 lần bị khóa tạm 15 phút **chỉ với IP đó**. Chỉnh bằng các biến `AUTH_THROTTLE_*` trong `.env`.
 | `GET /api/auth/me` | Người đang đăng nhập: 200 `{user}`; chưa đăng nhập hoặc phiên hết hạn: 401 `UNAUTHENTICATED`; phiên bị vô hiệu do đổi mật khẩu / đăng xuất mọi thiết bị: 401 `SESSION_REVOKED` (mọi route cần đăng nhập đều vậy). Phiên hết hạn sau `SESSION_TTL_DAYS` (30) ngày, hoặc sau `SESSION_IDLE_DAYS` (7) ngày không dùng. |
-| `GET /api/events` | Danh sách sự kiện đang mở bán và **chưa diễn ra** |
+| `GET /api/events` | Danh sách sự kiện đang mở bán và **chưa diễn ra**, kèm `min_price` (giá niêm yết thấp nhất, tính cả loại đã hết vé; `null` = chưa có giá) |
 | `GET /api/events/:id` | Chi tiết sự kiện + các loại vé, giá, số vé còn lại (sự kiện đã qua vẫn xem được) |
 | `POST /api/orders` | Giữ chỗ 10 phút. **Cần đăng nhập** (cookie phiên) + header `Idempotency-Key`. Body `{"items":[{"ticket_type_id":2,"qty":2}]}`. 201 đơn mới, 200 khi gửi lại cùng mã, 409 hết vé (`SOLD_OUT`), sự kiện đã bắt đầu (`EVENT_ALREADY_STARTED`) hoặc đã giữ quá số đơn cho phép (`MAX_ACTIVE_HOLDS_PER_USER`, mặc định 2) |
-| `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404) |
+| `GET /api/orders?limit=20&before=<id>` | Đơn của chính mình, mới nhất trước. `limit` 1–50 (mặc định 20). Trả `{orders, next_cursor}`: gửi `next_cursor` lại ở `before` để lấy các đơn cũ hơn, `null` = hết |
+| `GET /api/orders/:id` | Xem đơn của chính mình (đơn người khác trả 404). Mọi API trả đơn đều kèm `event_id`, `event_name` và `latest_payment` (`{status, failure_code}` của lần thanh toán mới nhất, `null` = chưa thanh toán). Sau 202, hỏi lại API này: `processing` = đang xác nhận, `failed` = thử thẻ khác, `succeeded` = đã trả |
 | `POST /api/orders/:id/pay` | Thanh toán (giả lập). **Cần đăng nhập** + header `Idempotency-Key`. Body `{"payment_method":"pm_card_visa"}`. Xem bảng dưới |
 | `GET /api/tickets` | Vé của chính mình (chỉ đơn đã thanh toán mới có vé) |
 

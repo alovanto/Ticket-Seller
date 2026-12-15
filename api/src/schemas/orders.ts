@@ -7,13 +7,25 @@ import { dateTimeSchema, idSchema, moneySchema } from "./common.ts";
 // ---------------------------------------------------------------------------
 export const orderSchema = {
   type: "object",
-  required: ["id", "status", "total", "expires_at", "created_at", "items"],
+  required: ["id", "status", "total", "expires_at", "created_at", "event_id", "event_name", "latest_payment", "items"],
   properties: {
     id: idSchema,
     status: { type: "string" },
     total: moneySchema,
     expires_at: dateTimeSchema,
     created_at: dateTimeSchema,
+    event_id: idSchema,
+    event_name: { type: "string" },
+    // Chỉ 2 trường client cần. KHÔNG có provider_ref, idempotency_key.
+    // failure_code: mã chữ thường của cổng (card_declined), KHÁC mã lỗi 402 viết hoa (CARD_DECLINED).
+    latest_payment: {
+      type: ["object", "null"],
+      required: ["status", "failure_code"],
+      properties: {
+        status: { type: "string", enum: ["processing", "succeeded", "failed"] },
+        failure_code: { type: ["string", "null"] },
+      },
+    },
     items: {
       type: "array",
       items: {
@@ -27,6 +39,16 @@ export const orderSchema = {
         },
       },
     },
+  },
+} as const;
+
+// "Đơn của tôi": next_cursor = giá trị gửi lại ở ?before= để lấy trang sau, null = hết đơn
+export const orderListResponseSchema = {
+  type: "object",
+  required: ["orders", "next_cursor"],
+  properties: {
+    orders: { type: "array", items: orderSchema },
+    next_cursor: { ...idSchema, type: ["integer", "null"] },
   },
 } as const;
 

@@ -125,11 +125,11 @@ describe("Request ID", () => {
 });
 
 describe("Schema response (DTO ra)", () => {
-  it("GET /api/events: mỗi sự kiện có đúng 5 trường", async () => {
+  it("GET /api/events: mỗi sự kiện có đúng 6 trường", async () => {
     const res = await app.inject({ method: "GET", url: "/api/events" });
     assert.deepEqual(sortedKeys(res.json()), ["events"]);
     for (const e of res.json().events) {
-      assert.deepEqual(sortedKeys(e), ["id", "name", "starts_at", "status", "venue"]);
+      assert.deepEqual(sortedKeys(e), ["id", "min_price", "name", "starts_at", "status", "venue"]);
       assert.equal(new Date(e.starts_at).toISOString(), e.starts_at); // chuỗi ISO 8601 UTC
     }
   });
@@ -156,11 +156,15 @@ describe("Schema response (DTO ra)", () => {
       url: `/api/orders/${created.json().order.id}`,
       headers: await asUser(7),
     });
+    const listed = await app.inject({ method: "GET", url: "/api/orders", headers: await asUser(7) });
+    assert.deepEqual(sortedKeys(listed.json()), ["next_cursor", "orders"]);
+    assert.deepEqual(listed.json().orders, [fetched.json().order], "danh sách và chi tiết phải cùng một hình dạng");
+    assert.doesNotMatch(listed.body, /request_hash|idempotency_key|user_id/);
 
     for (const res of [created, fetched]) {
       const { order } = res.json();
       assert.deepEqual(sortedKeys(res.json()), ["order"]);
-      assert.deepEqual(sortedKeys(order), ["created_at", "expires_at", "id", "items", "status", "total"]);
+      assert.deepEqual(sortedKeys(order), ["created_at", "event_id", "event_name", "expires_at", "id", "items", "latest_payment", "status", "total"]);
       for (const item of order.items) {
         assert.deepEqual(sortedKeys(item), ["name", "qty", "ticket_type_id", "unit_price"]);
       }

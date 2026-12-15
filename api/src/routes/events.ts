@@ -18,6 +18,8 @@ type EventRow = {
   status: string;
 };
 
+type EventListRow = EventRow & { min_price: number | null };
+
 type TicketTypeRow = {
   id: number;
   name: string;
@@ -38,6 +40,16 @@ const eventSummarySchema = {
     venue: { type: "string" },
     starts_at: dateTimeSchema,
     status: { type: "string" },
+  },
+} as const;
+
+// Một dòng trong DANH SÁCH: thêm "Từ ... đ". Chỉ danh sách có: trang chi tiết đã có giá từng loại vé.
+const eventListItemSchema = {
+  ...eventSummarySchema,
+  required: [...eventSummarySchema.required, "min_price"],
+  properties: {
+    ...eventSummarySchema.properties,
+    min_price: { ...moneySchema, type: ["integer", "null"] }, // null = chưa loại vé nào có giá (khác 0 = miễn phí)
   },
 } as const;
 
@@ -66,6 +78,11 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
   // -------------------------------------------------------------------------
   // GET /api/events — danh sách sự kiện ĐANG MỞ BÁN và CHƯA DIỄN RA, sắp diễn ra trước
   // (xem chi tiết /api/events/:id thì sự kiện đã qua VẪN hiện, chỉ là không mua được)
+  //
+  // min_price = giá NIÊM YẾT thấp nhất, tính cả loại vé đã hết. Cố ý không nhìn số vé còn lại:
+  // nhìn vào thì con số nhảy lên xuống mỗi lần có người giữ chỗ / nhả vé, và không cache được (phase 6).
+  // min() tự bỏ qua NULL; cả sự kiện chưa có giá thì ra NULL.
+  // Gộp trong một câu SQL: client không phải gọi thêm /api/events/:id cho từng sự kiện (lỗi N+1).
   // -------------------------------------------------------------------------
   app.get("/api/events", {
     schema: {
@@ -73,17 +90,18 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
         200: {
           type: "object",
           required: ["events"],
-          properties: { events: { type: "array", items: eventSummarySchema } },
+          properties: { events: { type: "array", items: eventListItemSchema } },
         },
         ...errorResponses,
       },
     },
   }, async () => {
-    const { rows } = await pool.query<EventRow>(
-      `SELECT id, name, venue, starts_at, status
-         FROM events
-        WHERE status = 'on_sale' AND starts_at > now()
-        ORDER BY starts_at, id`,
+    const { rows } = await pool.query<EventListRow>(
+      `SELECT e.id, e.name, e.venue, e.starts_at, e.status,
+              (SELECT min(tt.price) FROM ticket_types tt WHERE tt.event_id = e.id) AS min_price
+         FROM events e
+        WHERE e.status = 'on_sale' AND e.starts_at > now()
+        ORDER BY e.starts_at, e.id`,
     );
     return { events: rows };
   });

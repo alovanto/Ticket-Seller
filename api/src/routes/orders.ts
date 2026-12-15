@@ -4,11 +4,14 @@ import { requireUser } from "../auth/session.ts";
 import { requireIdempotencyKey } from "../idempotency.ts";
 import { AppError } from "../errors.ts";
 import { errorResponses, idParamsSchema, idSchema } from "../schemas/common.ts";
-import { orderResponseSchema } from "../schemas/orders.ts";
+import { orderListResponseSchema, orderResponseSchema } from "../schemas/orders.ts";
 import {
   createHeldOrder,
   getOrderForUser,
+  listOrdersForUser,
   MAX_TICKETS_PER_ORDER,
+  ORDERS_PAGE_DEFAULT,
+  ORDERS_PAGE_MAX,
   type OrderItemInput,
 } from "../services/orders.ts";
 
@@ -63,6 +66,32 @@ export const orderRoutes: FastifyPluginAsync = async (app) => {
 
       if (replayed) reply.header("idempotent-replayed", "true");
       return reply.code(replayed ? 200 : 201).send({ order });
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // GET /api/orders?limit=20&before=<id> — danh sách đơn CỦA MÌNH, mới nhất trước
+  // before = next_cursor của lần trước; bỏ trống = lấy từ đơn mới nhất
+  // -------------------------------------------------------------------------
+  app.get<{ Querystring: { limit: number; before?: number } }>(
+    "/api/orders",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            limit: { type: "integer", minimum: 1, maximum: ORDERS_PAGE_MAX, default: ORDERS_PAGE_DEFAULT },
+            before: idSchema,
+          },
+        },
+        response: { 200: orderListResponseSchema, ...errorResponses },
+      },
+    },
+    async (request) => {
+      const userId = (await requireUser(request)).user.id;
+      const { limit, before } = request.query;
+      return listOrdersForUser(userId, { limit, before });
     },
   );
 
