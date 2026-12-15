@@ -134,12 +134,12 @@ describe("Schema response (DTO ra)", () => {
     }
   });
 
-  it("GET /api/events/:id: không lộ sold_qty hay cột nội bộ", async () => {
+  it("GET /api/events/:id: không lộ total_qty, sold_qty (tính ra được doanh thu)", async () => {
     const res = await app.inject({ method: "GET", url: "/api/events/1" });
     const { event } = res.json();
     assert.deepEqual(sortedKeys(event), ["id", "name", "starts_at", "status", "ticket_types", "venue"]);
     for (const t of event.ticket_types) {
-      assert.deepEqual(sortedKeys(t), ["available_qty", "id", "name", "price", "total_qty"]);
+      assert.deepEqual(sortedKeys(t), ["available_qty", "id", "name", "price"]);
     }
   });
 

@@ -665,6 +665,19 @@ và cận trên. Đi tìm các giá trị biên (0, âm, rất lớn, chữ, r�
 - Mật khẩu `app` đồng bộ mỗi lần `db:migrate`, dùng `escapeIdentifier` và `escapeLiteral` (không ghép chuỗi).
 - Có test riêng (`db-permissions.test.ts`) chứng minh `app` **bị từ chối** khi làm những việc không được phép.
 
+### 6.8b Sau Nginx: ai được nói "IP thật của khách là ..."
+Mọi request đều do Nginx nối vào, nên API chỉ thấy IP của Nginx. Hỏng **âm thầm**: web vẫn chạy, chỉ lớp chống dò mật khẩu sai.
+
+| Cấu hình | Hậu quả |
+| --- | --- |
+| Không tin ai | Mọi khách chung một IP: một kẻ phá là cả hệ thống bị 429 |
+| Tin mọi người (`trustProxy: true`) | Kẻ xấu đổi `X-Forwarded-For` mỗi lần thử → thoát bộ đếm |
+| **Chỉ tin IP của Nginx** (đang dùng) | Đúng từng khách |
+
+Cần **cả hai nửa**: API chỉ tin `TRUSTED_PROXIES` (chỉ nhận IP cụ thể), **và** Nginx **ghi đè** header bằng `$remote_addr`
+(không `$proxy_add_x_forwarded_for`). Nginx cũng xóa `X-Forwarded-Host/Proto`, `Forwarded` do client gửi.
+Trong container, `127.0.0.1` là chính container: gọi API trên máy thật qua `host.docker.internal`, **không** mở API ra `0.0.0.0`.
+
 ### 6.12 Dữ liệu tăng mãi
 `app` không có `DELETE` và đơn không bao giờ bị xóa. Hướng xử lý (khi cần): giữ đơn `paid` theo luật kế toán;
 dọn đơn `expired` và `cancelled` sau một thời gian bằng **job riêng chạy bằng user DB riêng** chỉ có `DELETE`;

@@ -17,7 +17,7 @@ cd Ticket-Seller
 #    (POSTGRES_PASSWORD và APP_DB_PASSWORD: mỗi cái ≥ 16 ký tự, khác nhau)
 cp .env.example .env            # Windows PowerShell: copy .env.example .env
 
-# 2. Chạy Postgres (Docker tự tải image lần đầu)
+# 2. Chạy Postgres và Nginx (Docker tự tải image lần đầu)
 docker compose up -d
 
 # 3. Cài thư viện, tạo bảng, đổ dữ liệu thử
@@ -30,7 +30,9 @@ npm run db:seed
 npm run dev
 ```
 
-Mở <http://127.0.0.1:3000/api/events> để xem danh sách sự kiện.
+Mở **<http://localhost:8088>** để vào web. Nginx đứng trước: `/` là file trong `web/`, `/api/` chuyển cho API.
+Nếu `/api/...` báo **502** thì API chưa chạy (bước 4). Cổng 8088 đã có chương trình khác dùng thì đặt `WEB_PORT` trong `.env`,
+rồi chạy lại `docker compose up -d` và khởi động lại API. Sửa `nginx/default.conf` xong: `docker compose restart nginx`.
 
 Muốn thử **thanh toán** và **việc nền**, mở thêm 2 cửa sổ terminal (cũng trong thư mục `api/`):
 

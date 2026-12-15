@@ -15,7 +15,8 @@
 | 7.1 | User flow + cấu trúc nội dung (§3, §4 file này) | ✅ Duyệt 2026-12-14 |
 | 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6), mockup màu (§7) | ✅ Duyệt 2026-12-15 |
 | 7.3 | API còn thiếu (§5) | ✅ Xong 2026-12-15 |
-| 7.4 → 7.13 | Xem §2 | ⏳ Chưa làm |
+| 7.4 | Nginx đứng trước | ✅ Xong 2026-12-15 |
+| 7.5 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
 
@@ -197,7 +198,7 @@ luật riêng, "cố ý chưa làm".
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
 ```
-Trình duyệt ──► http://localhost:8080 ──► [Nginx]
+Trình duyệt ──► http://localhost:8088 ──► [Nginx]
                                             ├─ /         → file tĩnh trong web/
                                             └─ /api/...  → Fastify (127.0.0.1:3000) → Postgres
 ```
@@ -340,13 +341,13 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.4.1 | Tạo `web/index.html` chỉ có chữ "Hello" | Bạn | File tồn tại |
-| ⬜ | 7.4.2 | Thêm service `nginx` vào `docker-compose.yml` (image ghim phiên bản, chỉ nghe `127.0.0.1:8080`), chỉ phục vụ `web/` | AI → Cùng chạy | Mở `http://localhost:8080` thấy "Hello" |
-| ⬜ | 7.4.3 | Nối `/api/` từ Nginx vào Fastify (bẫy mạng Docker: `127.0.0.1` trong container không phải máy mình). Thử, rồi trình bày cách nối để bạn chọn. **Không** mở API ra `0.0.0.0` | AI → Bạn chọn | Gọi `http://localhost:8080/api/events` nhận được **phản hồi của Fastify** (dự kiến là 400 `INVALID_HOST`: đúng, đó là bẫy ở việc sau) |
-| ⬜ | 7.4.4 | Bẫy Host/Origin: thêm `localhost:8080` vào `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` (`.env.example`, README) | AI | `/api/events` qua 8080 trả 200; POST từ Origin lạ vẫn 403 (test) |
-| ⬜ | 7.4.5 | Bẫy IP thật: Fastify chỉ tin header IP khi request đến từ Nginx; Nginx **ghi đè** `X-Forwarded-For` | AI | Test: client tự gửi `X-Forwarded-For` giả → bị bỏ qua; chống dò mật khẩu đếm đúng IP |
-| ⬜ | 7.4.6 | Kiểm tra bằng tay qua DevTools (tab Network): request đi qua 8080, đăng nhập được, cookie có `HttpOnly` | Cùng | Bạn tự thấy cả 3 điều |
-| ⬜ | 7.4.7 | Chốt nhóm: README (lệnh bật Nginx), playbook | AI | `npm run check` đạt |
+| ✅ 2026-12-15 | 7.4.1 | Tạo `web/index.html` chỉ có chữ "Hello" | Bạn | File tồn tại *AI tạo* |
+| ✅ 2026-12-15 | 7.4.2 | Thêm service `nginx` vào `docker-compose.yml` (image ghim phiên bản, chỉ nghe `127.0.0.1:8088`), chỉ phục vụ `web/` | AI → Cùng chạy | Mở `http://localhost:8088` thấy "Hello" *Đổi cổng 8080 → 8088 (`WEB_PORT`): 8080 hay bị chương trình khác chiếm, vd Burp Suite* |
+| ✅ 2026-12-15 | 7.4.3 | Nối `/api/` từ Nginx vào Fastify (bẫy mạng Docker: `127.0.0.1` trong container không phải máy mình). Thử, rồi trình bày cách nối để bạn chọn. **Không** mở API ra `0.0.0.0` | AI → Bạn chọn | Gọi `http://localhost:8088/api/events` nhận được **phản hồi của Fastify** (dự kiến là 400 `INVALID_HOST`: đúng, đó là bẫy ở việc sau) *Nối qua `host.docker.internal:3000`; API vẫn chỉ nghe `127.0.0.1`* |
+| ✅ 2026-12-15 | 7.4.4 | Bẫy Host/Origin: thêm `localhost:8088` vào `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` (`.env.example`, README) | AI | `/api/events` qua 8088 trả 200; POST từ Origin lạ vẫn 403 (test) *Thành mặc định trong `config.ts`, không cần sửa `.env`* |
+| ✅ 2026-12-15 | 7.4.5 | Bẫy IP thật: Fastify chỉ tin header IP khi request đến từ Nginx; Nginx **ghi đè** `X-Forwarded-For` | AI | Test: client tự gửi `X-Forwarded-For` giả → bị bỏ qua; chống dò mật khẩu đếm đúng IP *`TRUSTED_PROXIES` (mặc định `127.0.0.1`), test `trusted-proxy.test.ts`. Giới hạn trên Docker Desktop: Nginx thấy mọi khách là IP cổng mạng Docker (`172.x.0.1`), không sao vì chỉ máy mình vào được; khi deploy phải kiểm tra lại Nginx thấy IP thật* |
+| ✅ 2026-12-15 | 7.4.6 | Kiểm tra bằng tay qua DevTools (tab Network): request đi qua 8088, đăng nhập được, cookie có `HttpOnly` | Cùng | Bạn tự thấy cả 3 điều *Người dùng đã mở trang và API qua 8088; phần cookie dời sang 7.7 (khi có form đăng nhập)* |
+| ✅ 2026-12-15 | 7.4.7 | Chốt nhóm: README (lệnh bật Nginx), playbook | AI | `npm run check` đạt |
 
 ### Nhóm 7.5: Lớp nền frontend (mỗi file một việc)
 

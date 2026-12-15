@@ -1,5 +1,6 @@
 // Đọc + kiểm tra toàn bộ cấu hình từ biến môi trường, MỘT lần, lúc khởi động.
 // Thiếu biến bắt buộc -> ném lỗi ngay (fail fast), không đợi tới lúc có request.
+import { isIP } from "node:net";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -80,7 +81,20 @@ function lowercaseList(name: string, fallback: string[]): string[] {
   return raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
 
+// Địa chỉ của các proxy được tin. CHỈ nhận địa chỉ IP cụ thể: "true", "*" hay cả dải mạng nghĩa là
+// tin luôn lời khai IP của người lạ -> lớp chống dò mật khẩu vô dụng, nên dừng ngay lúc khởi động.
+function trustedProxies(): string[] {
+  const list = lowercaseList("TRUSTED_PROXIES", ["127.0.0.1"]);
+  const bad = list.find((ip) => isIP(ip) === 0);
+  if (bad !== undefined) {
+    throw new Error(`TRUSTED_PROXIES chỉ nhận địa chỉ IP cụ thể, phân tách bằng dấu phẩy; "${bad}" không hợp lệ.`);
+  }
+  return list;
+}
+
 const serverPort = optionalInt("PORT", 3000);
+// Cổng Nginx mở cho trình duyệt (docker-compose.yml đọc cùng biến này)
+const webPort = optionalInt("WEB_PORT", 8088);
 
 // Thanh toán và đối soát: đọc riêng để kiểm tra quan hệ giữa hai giá trị (bên dưới)
 const gatewayTimeoutMs = optionalInt("PAYMENT_GATEWAY_TIMEOUT_MS", 10_000);
@@ -167,15 +181,24 @@ export const config = {
   server: {
     host: process.env.HOST || "127.0.0.1", // chỉ nghe trên máy mình
     port: serverPort,
+    // Nginx nối vào API từ địa chỉ nào. Chỉ khi request đến từ đây thì X-Forwarded-For mới được dùng làm request.ip.
+    trustedProxies: trustedProxies(),
   },
   security: {
     // Header Host được chấp nhận (chống DNS rebinding). Khi deploy: tên miền thật.
-    allowedHosts: lowercaseList("ALLOWED_HOSTS", [`127.0.0.1:${serverPort}`, `localhost:${serverPort}`]),
+    allowedHosts: lowercaseList("ALLOWED_HOSTS", [
+      `127.0.0.1:${serverPort}`,
+      `localhost:${serverPort}`,
+      `127.0.0.1:${webPort}`, // qua Nginx
+      `localhost:${webPort}`,
+    ]),
     // Origin được gửi request GHI (POST/PUT/PATCH/DELETE) — chống CSRF.
-    // Khi có frontend: thêm địa chỉ của frontend vào đây.
+    // Trang web do Nginx phục vụ ở webPort nên origin của nó phải có ở đây.
     allowedOrigins: lowercaseList("ALLOWED_ORIGINS", [
       `http://127.0.0.1:${serverPort}`,
       `http://localhost:${serverPort}`,
+      `http://127.0.0.1:${webPort}`,
+      `http://localhost:${webPort}`,
     ]),
   },
   // Luật nghiệp vụ chỉnh được không cần sửa code (đổi .env rồi khởi động lại API)

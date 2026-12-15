@@ -114,6 +114,7 @@ Mọi thay đổi phải giữ đúng các điều sau. Thay đổi nào chạm 
 | `api/src/routes/*` (endpoint mới hoặc sửa) | §5.5, §6.7, §7.3 |
 | `db/migrations/` (file mới) | §5.6, §7.1, §6.11 |
 | `api/src/security.ts` | §6.8 |
+| `nginx/default.conf`, `trustProxy` trong `api/src/app.ts` | §6.8, §6.8b |
 | `api/src/services/payments.ts`, `api/src/payments/*` | §6.13, §6.4, §7.2 |
 | `api/src/services/expiry.ts` (worker nhả vé) | §6.3, §6.13, §7.2, §10 Phase 4 |
 | `api/src/services/reconciliation.ts`, `api/src/worker.ts` | §6.13, §6.14, §7.2 |
@@ -209,4 +210,5 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `api/test/helpers/auth.ts` | `asUser(7)`: tạo user + phiên thẳng trong DB, trả header cookie cho test |
 | `docs/FRONTEND_PLAN.md` | Kế hoạch phase 7: thứ tự bước, user flow, cấu trúc nội dung, API còn thiếu, điểm chờ chốt |
 | `docs/wireframes/` | Wireframe đã duyệt của mọi màn hình + danh sách tự kiểm tra (`README.md`) |
-| `web/` | Frontend (phase 7, **chưa có**) |
+| `web/` | Frontend (phase 7, mới có trang tạm), Nginx phục vụ ở `http://localhost:8088` |
+| `nginx/default.conf` | Nginx: file tĩnh + chuyển `/api/` cho Fastify, ghi đè `X-Forwarded-For` |

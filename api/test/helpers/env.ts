@@ -6,6 +6,8 @@ process.env.NODE_ENV = "test";
 process.env.ALLOWED_HOSTS = "localhost:80";
 // Giả lập một frontend hợp lệ để test chống CSRF
 process.env.ALLOWED_ORIGINS = "https://ticket.example";
+// app.inject() mặc định đến từ 127.0.0.1 -> đóng vai Nginx
+process.env.TRUSTED_PROXIES = "127.0.0.1";
 // Cố định luật nghiệp vụ, để test không phụ thuộc .env của từng máy
 process.env.MAX_ACTIVE_HOLDS_PER_USER = "2";
 // Giới hạn thời gian DB: cố định cho mọi máy. Đủ rộng để test song song 100 request không bị cắt oan,

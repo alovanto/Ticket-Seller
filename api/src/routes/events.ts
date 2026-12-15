@@ -24,7 +24,6 @@ type TicketTypeRow = {
   id: number;
   name: string;
   price: number | null; // null = ban tổ chức chưa nhập giá
-  total_qty: number;
   available_qty: number;
 };
 
@@ -55,12 +54,13 @@ const eventListItemSchema = {
 
 const ticketTypeSchema = {
   type: "object",
-  required: ["id", "name", "price", "total_qty", "available_qty"],
+  required: ["id", "name", "price", "available_qty"],
   properties: {
     id: idSchema,
     name: { type: "string" },
     price: { ...moneySchema, type: ["integer", "null"] }, // null = chưa có giá
-    total_qty: { type: "integer" },
+    // Chỉ số vé CÒN LẠI. Cố ý không gửi total_qty: API này công khai, lấy tổng trừ còn lại là ai cũng tính
+    // được đã bán bao nhiêu vé và doanh thu. Màn hình cũng không cần tới.
     available_qty: { type: "integer" },
   },
 } as const;
@@ -147,7 +147,7 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const ticketResult = await pool.query<TicketTypeRow>(
-        `SELECT id, name, price, total_qty,
+        `SELECT id, name, price,
                 total_qty - sold_qty AS available_qty
            FROM ticket_types
           WHERE event_id = $1

@@ -44,6 +44,11 @@ export async function buildApp(
     // giả, cực dài, hoặc có ký tự xuống dòng để làm bẩn log (log injection).
     // Phase 8: chỉ nhận id do Nginx (nguồn tin cậy) gửi vào, và vẫn kiểm tra định dạng.
     requestIdHeader: false,
+    // IP THẬT của khách khi đứng sau Nginx. Mọi request đều do Nginx nối vào, nên không có dòng này thì
+    // request.ip luôn là 127.0.0.1: cả thế giới chung một bộ đếm chống dò mật khẩu, một kẻ phá là mọi người bị chặn.
+    // Chỉ tin X-Forwarded-For khi request đến từ proxy trong danh sách; từ nơi khác thì header bị bỏ qua.
+    // KHÔNG BAO GIỜ đặt true (tin mọi người): kẻ xấu đổi IP giả mỗi lần thử là thoát bộ đếm.
+    trustProxy: config.server.trustedProxies,
   });
 
   // Trả id cho client trên MỌI response (thành công, lỗi, 404...). onSend chạy ngay trước
