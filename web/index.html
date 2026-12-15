@@ -1,13 +1,18 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ticket Seller</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/css/vendor/pico.classless-2.1.1.css">
+<link rel="stylesheet" href="/css/style.css">
+<script type="module" src="/js/main.js"></script>
 </head>
 <body>
-<h1>Hello, Ticket Seller</h1>
-<p>Trang này do Nginx gửi. Giao diện thật bắt đầu từ việc 7.5.</p>
-<p><a href="/api/events">Xem dữ liệu thật từ API, đi qua Nginx</a></p>
+<header class="site-header" id="site-header"></header>
+<div id="toasts" role="status"></div>
+<main id="app"><noscript>Trang này cần JavaScript để hiển thị.</noscript></main>
+<footer class="site-footer">Ticket Seller · Bản học tập, không bán vé thật</footer>
 </body>
 </html>

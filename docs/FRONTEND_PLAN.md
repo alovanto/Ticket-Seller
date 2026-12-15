@@ -16,7 +16,8 @@
 | 7.2 | Wireframe + cây DOM + 5 trạng thái cho từng màn hình (§6), mockup màu (§7) | ✅ Duyệt 2026-12-15 |
 | 7.3 | API còn thiếu (§5) | ✅ Xong 2026-12-15 |
 | 7.4 | Nginx đứng trước | ✅ Xong 2026-12-15 |
-| 7.5 → 7.13 | Xem §2 | ⏳ Chưa làm |
+| 7.5 | Lớp nền frontend | ✅ Xong 2026-12-16 |
+| 7.6 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
 
@@ -234,7 +235,8 @@ chữ rất to, đường kẻ dày, góc vuông; không gradient, không đổ 
 | font | Be Vietnam Pro 400 / 600 / 800, dự phòng `system-ui` | 800 cho tiêu đề, giá, số lượng. Tiêu đề `line-height` ≥ 1.15: thấp hơn thì dấu tiếng Việt chồng (Ế, Ỗ) dính dòng bên cạnh |
 
 Độ tương phản các cặp chữ chính đều ≥ 6,6 : 1 (WCAG cần 4,5). Tải font và Pico.css: **hỏi người dùng trước** (7.5.2);
-tên biến `--pico-*` trong bản vẽ phải đối chiếu với file Pico thật.
+tên biến `--pico-*` đã đối chiếu với Pico 2.1.1 (đúng hết). **Nâng phiên bản** Pico hoặc font: tải từ npm, đối chiếu sha512,
+đọc qua (không `@import`, không `url()` ra ngoài), đổi tên file theo phiên bản.
 
 **"Race condition" phía frontend:**
 
@@ -353,16 +355,16 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.5.0 | Hỏi §10 điểm 5 (ai viết DOM) | Bạn | §10 điểm 5 thành ✅ |
-| ⬜ | 7.5.1 | Cấu hình `@ts-check` cho `web/` + đưa vào `npm run check`, kèm bước **quét `innerHTML`/`eval`…** trong `web/` | AI | Cố tình viết sai kiểu → check đỏ; cố tình thêm `innerHTML` → check đỏ |
-| ⬜ | 7.5.2 | `index.html` + `css/style.css` (biến màu, chữ, khoảng cách) | theo §10.5 | Trang trắng có khung, F5 không lỗi Console |
-| ⬜ | 7.5.3 | `js/dom.js`: hàm tạo thẻ an toàn (chỉ `textContent`) | theo §10.5 | Thử đưa chuỗi `<img src=x onerror=alert(1)>` vào → hiện ra **chữ**, không chạy |
-| ⬜ | 7.5.4 | `js/format.js`: tiền VND, ngày giờ Việt Nam | theo §10.5 | `1500000` → "1.500.000 ₫"; giờ đúng múi Việt Nam |
-| ⬜ | 7.5.5 | `js/api.js`: nơi duy nhất gọi `fetch`; lỗi chung 401 / 429 / 503; gắn `Idempotency-Key` | theo §10.5 | Gọi `/api/events` in ra Console; tắt API → nhận lỗi gọn, không văng |
-| ⬜ | 7.5.6 | `js/router.js`: `#/...` → hàm vẽ màn hình; đường lạ → trang 404 | theo §10.5 | Gõ `#/abc` thấy trang 404 |
-| ⬜ | 7.5.7 | `js/state.js`: ai đang đăng nhập (gọi `/api/auth/me`) | theo §10.5 | Console in ra user hoặc "chưa đăng nhập" |
-| ⬜ | 7.5.8 | Thanh điều hướng (header) | theo §10.5 | Hiện đúng "Đăng nhập" hoặc email |
-| ⬜ | 7.5.9 | Chốt nhóm | AI | `npm run check` đạt |
+| ✅ 2026-12-16 | 7.5.0 | Hỏi §10 điểm 5 (ai viết DOM) | Bạn | §10 điểm 5 thành ✅ *Tạm theo đề xuất A: AI viết 1–2 màn hình đầu, người dùng đọc. Hỏi lại trước 7.7* |
+| ✅ 2026-12-16 | 7.5.1 | Cấu hình `@ts-check` cho `web/` + đưa vào `npm run check`, kèm bước **quét `innerHTML`/`eval`…** trong `web/` | AI | Cố tình viết sai kiểu → check đỏ; cố tình thêm `innerHTML` → check đỏ *`api/tsconfig.web.json` với `checkJs` áp cho mọi file (không cần `// @ts-check` từng file); quét ở `api/test/frontend-safety.test.ts`* |
+| ✅ 2026-12-16 | 7.5.2 | `index.html` + `css/style.css` (biến màu, chữ, khoảng cách) | theo §10.5 | Trang trắng có khung, F5 không lỗi Console *Pico 2.1.1 (MIT) + Be Vietnam Pro 5.3.1 của Fontsource (OFL), đã đối chiếu sha512 với npm* |
+| ✅ 2026-12-16 | 7.5.3 | `js/dom.js`: hàm tạo thẻ an toàn (chỉ `textContent`) | theo §10.5 | Thử đưa chuỗi `<img src=x onerror=alert(1)>` vào → hiện ra **chữ**, không chạy *Chặn cả `href="javascript:"` và thuộc tính `on...` dạng chuỗi* |
+| ✅ 2026-12-16 | 7.5.4 | `js/format.js`: tiền VND, ngày giờ Việt Nam | theo §10.5 | `1500000` → "1.500.000 ₫"; giờ đúng múi Việt Nam |
+| ✅ 2026-12-16 | 7.5.5 | `js/api.js`: nơi duy nhất gọi `fetch`; lỗi chung 401 / 429 / 503; gắn `Idempotency-Key` | theo §10.5 | Gọi `/api/events` in ra Console; tắt API → nhận lỗi gọn, không văng *502 của Nginx và mất mạng thành cùng một lỗi `NETWORK_ERROR`* |
+| ✅ 2026-12-16 | 7.5.6 | `js/router.js`: `#/...` → hàm vẽ màn hình; đường lạ → trang 404 | theo §10.5 | Gõ `#/abc` thấy trang 404 *Tham số `:id` chỉ nhận số nguyên dương* |
+| ✅ 2026-12-16 | 7.5.7 | `js/state.js`: ai đang đăng nhập (gọi `/api/auth/me`) | theo §10.5 | Console in ra user hoặc "chưa đăng nhập" *Mất mạng thì hỏi lại ở lần đổi trang sau* |
+| ✅ 2026-12-16 | 7.5.8 | Thanh điều hướng (header) | theo §10.5 | Hiện đúng "Đăng nhập" hoặc email |
+| ✅ 2026-12-16 | 7.5.9 | Chốt nhóm | AI | `npm run check` đạt |
 
 ### Nhóm 7.6: Màn hình đầu tiên chạy xuyên suốt
 

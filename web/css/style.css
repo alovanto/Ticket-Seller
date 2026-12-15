@@ -1,0 +1,116 @@
+@charset "UTF-8";
+/* Hướng C "Áp phích" (docs/wireframes/08-mockup-mau.html): trắng, đen, MỘT màu nhấn, góc vuông, đường kẻ dày.
+   Nạp SAU Pico: phần lớn chỉ đổi biến --pico-*, còn lại là các khối riêng của trang. */
+
+/* Font tự host. Trình duyệt chỉ tải phần chữ (unicode-range) có mặt trên trang. */
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/be-vietnam-pro-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/fonts/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/fonts/be-vietnam-pro-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/fonts/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 800; font-display: swap;
+  src: url("/fonts/be-vietnam-pro-latin-800-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 800; font-display: swap;
+  src: url("/fonts/be-vietnam-pro-vietnamese-800-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+:root[data-theme="light"] {
+  --ink: #0a0a0a;
+  --ink-soft: #555555;
+  --paper: #ffffff;
+  --outside: #f0f0ec;
+  --accent: #1d3cff;      /* CHỈ dùng cho: nút chính, link, ngày sự kiện, "sắp hết", viền focus */
+  --accent-dark: #1229c4;
+  --rule: 3px solid var(--ink);
+  --rule-thin: 1px solid var(--ink);
+
+  --pico-font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  --pico-background-color: var(--outside);
+  --pico-color: var(--ink);
+  --pico-muted-color: var(--ink-soft);
+  --pico-h1-color: var(--ink);
+  --pico-h2-color: var(--ink);
+  --pico-h3-color: var(--ink);
+  --pico-primary: var(--accent);
+  --pico-primary-hover: var(--accent-dark);
+  --pico-primary-background: var(--accent);
+  --pico-primary-border: var(--accent);
+  --pico-primary-hover-background: var(--accent-dark);
+  --pico-primary-hover-border: var(--accent-dark);
+  --pico-primary-inverse: #ffffff;
+  --pico-border-radius: 0;
+  --pico-box-shadow: none;
+  --pico-form-element-focus-color: var(--accent);
+}
+
+html { font-size: 100%; }
+/* 1.15 trở lên: dấu tiếng Việt chồng (Ế, Ỗ) không dính dòng bên cạnh */
+h1, h2, h3 { font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+h1 { font-size: clamp(2.1rem, 6vw, 4rem); margin-bottom: 1rem; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1[tabindex]:focus { outline: none; } /* focus do router đặt cho trình đọc màn hình, không phải người dùng bấm */
+
+/* ── Khung trang ─────────────────────────────────────────────── */
+body { min-height: 100vh; display: flex; flex-direction: column; }
+body > header.site-header,
+body > main,
+body > footer.site-footer { width: 100%; max-width: 1000px; margin-inline: auto; }
+body > main { flex: 1; background: var(--paper); border: var(--rule); border-top: 0; padding: 2rem; }
+body > footer.site-footer { padding: 1rem 2rem; font-size: 0.85rem; color: var(--ink-soft); }
+
+body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background: var(--paper); border: var(--rule); }
+.site-nav { display: flex; align-items: center; gap: 1.25rem; overflow: visible; }
+.site-nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 0.4rem 0.6rem; }
+.site-nav a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.site-nav a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+.site-nav .logo { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; padding-inline: 0; margin-right: auto; }
+.nav-links { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.nav-email { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-toggle { display: none; width: auto; margin: 0; min-height: 44px; padding: 0 1rem; background: var(--ink); border-color: var(--ink); }
+
+/* ── Thông báo nổi ───────────────────────────────────────────── */
+#toasts { position: fixed; top: 1rem; right: 1rem; z-index: 10; width: min(24rem, calc(100vw - 2rem)); }
+.toast { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: var(--paper); border: 2px solid var(--ink); }
+.toast.error { border-left-width: 10px; }
+.toast span { flex: 1; }
+.toast button { width: 44px; height: 44px; margin: 0; padding: 0; background: none; border: 0; color: var(--ink); font-size: 1.4rem; }
+
+/* ── Trạng thái dùng chung: đang tải, rỗng, lỗi ──────────────── */
+.state { padding: 2.5rem 0; border-top: var(--rule); }
+.state h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+.state button, .state a[role="button"] { width: auto; min-height: 44px; }
+.request-id { font-size: 0.85rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.skeleton { height: 3.5rem; margin-bottom: 1rem; background: #e4e4df; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Điện thoại ──────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  body > header.site-header { margin-top: 0; padding: 0.6rem 1rem; border-inline: 0; }
+  body > main { padding: 1.25rem 1rem; border-inline: 0; }
+  .site-nav { flex-wrap: wrap; }
+  .nav-toggle { display: inline-block; }
+  .nav-links { display: none; flex-direction: column; align-items: stretch; width: 100%; }
+  .nav-links.open { display: flex; }
+  .nav-links a { min-height: 44px; display: flex; align-items: center; }
+}

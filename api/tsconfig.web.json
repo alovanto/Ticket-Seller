@@ -1,0 +1,17 @@
+{
+  // Kiểm tra kiểu cho web/js: JS thuần, kiểu viết bằng JSDoc. checkJs áp cho MỌI file, nên không file nào
+  // quên dòng "// @ts-check" mà lọt. File này nằm ở api/ vì tsc ở đây, và để web/ chỉ chứa thứ gửi cho trình duyệt.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": []
+  },
+  "include": ["../web/js"]
+}

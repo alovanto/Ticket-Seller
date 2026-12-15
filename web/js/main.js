@@ -1,0 +1,40 @@
+// Khởi động: nối các mảnh lại với nhau.
+import { onSessionLost } from "./api.js";
+import { renderHeader } from "./components/header.js";
+import { showToast } from "./components/toast.js";
+import { messageFor } from "./messages.js";
+import { homePage } from "./pages/home.js";
+import { notFoundPage } from "./pages/not-found.js";
+import { startRouter } from "./router.js";
+import { ensureUser, getUser, onUserChange, setUser } from "./state.js";
+
+const header = /** @type {HTMLElement} */ (document.getElementById("site-header"));
+const root = /** @type {HTMLElement} */ (document.getElementById("app"));
+const REVOKED_NOTICE = "revoked-notice-shown";
+
+let path = "#/";
+const drawHeader = () => renderHeader(header, path);
+onUserChange(() => {
+  if (getUser()) sessionStorage.removeItem(REVOKED_NOTICE);
+  drawHeader();
+});
+
+onSessionLost((error) => {
+  if (getUser()) setUser(null);
+  // Cookie cũ còn đó nên server báo lại mã này ở mọi lần mở trang: chỉ nói với người dùng một lần mỗi tab
+  if (error.code === "SESSION_REVOKED" && !sessionStorage.getItem(REVOKED_NOTICE)) {
+    sessionStorage.setItem(REVOKED_NOTICE, "1");
+    showToast(messageFor(error), { error: true });
+  }
+});
+
+startRouter({
+  root,
+  routes: [{ pattern: "#/", page: homePage }],
+  notFound: notFoundPage,
+  onNavigate: (next) => {
+    path = next;
+    drawHeader();
+    void ensureUser();
+  },
+});
