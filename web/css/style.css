@@ -142,6 +142,21 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
 .ticket-types .low .type-left { color: var(--accent); font-weight: 800; }
 .ticket-types :is(.sold-out, .closed) :is(th, td) { color: var(--ink-soft); }
 .ticket-types .sold-out th { text-decoration: line-through; }
+.ticket-types .type-qty { width: 1%; padding-right: 0; white-space: nowrap; }
+.type-note { font-size: 0.9rem; }
+.stepper { display: flex; align-items: center; }
+.stepper button { width: 44px; height: 44px; margin: 0; padding: 0; background: var(--paper); border: 2px solid var(--ink);
+  color: var(--ink); font-weight: 800; font-size: 1.25rem; line-height: 1; touch-action: manipulation; }
+.stepper button:not([aria-disabled="true"]):hover { background: var(--ink); color: var(--paper); }
+.stepper button[aria-disabled="true"] { border-color: #d0d0d0; color: #bdbdbd; cursor: not-allowed; }
+.stepper output { width: 3rem; text-align: center; font-weight: 800; font-size: 1.1rem; }
+.stock-notice { margin: 1rem 0 0; padding: 0.75rem 1rem; border: 2px solid var(--ink); border-left-width: 10px; font-weight: 600; }
+.stock-notice:empty { display: none; }
+.hold-bar { padding-top: 1rem; }
+#hold-form { margin: 0; }
+.hold-bar .summary { margin: 0; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.hold-bar .summary b { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.hold-bar .hint { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
 
 /* ── Điện thoại ──────────────────────────────────────────────── */
 @media (max-width: 600px) {
@@ -159,11 +174,28 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
   .event-row .price { text-align: left; }
   .wide-only { display: none; }
   .event-meta .venue { display: block; }
-  /* Mỗi loại vé xếp 2 dòng: tên, rồi "giá · còn N vé". Bên phải để dành cho nút − / + (việc 7.6.4) */
+  /* Mỗi loại vé xếp 2 dòng: tên, rồi "giá · còn N vé". Nút − / + nằm bên phải, cao bằng cả 2 dòng */
   .ticket-types thead { display: none; }
-  .ticket-types tbody tr { display: block; padding: 0.75rem 0; border-bottom: var(--rule-thin); }
-  .ticket-types tbody :is(th, td) { display: inline; padding: 0; border: 0; vertical-align: baseline; }
-  .ticket-types tbody th { display: block; }
-  .ticket-types .type-left::before { content: " · "; }
-  .ticket-types :is(.open, .low) .type-left::before { content: " · còn "; }
+  .ticket-types tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+    padding: 0.75rem 0; border-bottom: var(--rule-thin); }
+  .ticket-types tbody :is(th, td) { display: block; padding: 0; border: 0; vertical-align: baseline; } /* Pico cho ::before thừa hưởng canh giữa của ô bảng: chữ bị lệch dòng */
+  .ticket-types tbody th { grid-area: 1 / 1 / 2 / 3; }
+  .ticket-types tbody .type-price { grid-area: 2 / 1; }
+  .ticket-types tbody .type-left { grid-area: 2 / 2; padding-left: 0.3em; white-space: normal; } /* số quá dài thì xuống dòng, không chui dưới nút */
+  .ticket-types tbody :is(.type-price, .type-left) { font-size: 0.9rem; }
+  .stepper output { width: 2.25rem; }
+  .ticket-types tbody .type-qty { grid-area: 1 / 3 / 3; width: auto; padding-left: 0.75rem; }
+  .ticket-types .sold-out .type-qty, .ticket-types .closed :is(.type-price, .type-left) { display: none; }
+  .ticket-types .type-left::before { content: "· "; }
+  .ticket-types :is(.open, .low) .type-left::before { content: "· còn "; }
+  /* Dính đáy màn hình: cuộn tới đâu cũng thấy tổng tiền */
+  .hold-bar { position: sticky; bottom: 0; margin: 1rem -1rem -1.25rem; padding: 0.75rem 1rem; background: var(--paper); border-top: var(--rule); }
+}
+
+/* Máy rất hẹp: giá và số còn lại không đủ chỗ trên một dòng cạnh nút − / + */
+@media (max-width: 350px) {
+  .ticket-types tbody .type-left { grid-area: 3 / 1 / 4 / 3; padding-left: 0; }
+  .ticket-types tbody .type-qty { grid-row: 1 / 4; }
+  .ticket-types .type-left::before { content: none; }
+  .ticket-types :is(.open, .low) .type-left::before { content: "còn "; }
 }

@@ -138,8 +138,7 @@ Web bán vé sự kiện, dùng để **học backend + DevSecOps**. Đặc tả
 | Phase 5 bước 4: chống dò mật khẩu (`api/src/auth/throttle.ts`, bảng `auth_attempts` migration 010), 429 + `Retry-After`, 307 test | ✅ xong (§6.19) |
 | **Phase 5 đóng** (2026-12-10). Giữ cách A cho giới hạn đơn giữ (không làm cột đếm `active_holds`, xem Design §12) | ✅ |
 | **Đổi thứ tự (người dùng chọn 2026-12-11): Phase 7 frontend làm TRƯỚC Phase 6 Redis.** Kế hoạch: `docs/FRONTEND_PLAN.md` | |
-| Phase 7 bước 7.1: user flow + cấu trúc nội dung | 📝 bản nháp trong `docs/FRONTEND_PLAN.md` §3–§5, **chờ người dùng duyệt** |
-| Phase 7 bước 7.2 → 7.13 (wireframe, hạ tầng Nginx, lớp nền FE, các màn hình, lab XSS, header bảo mật, email, QR) | Chưa làm. **Chưa viết code FE khi wireframe chưa được duyệt** |
+| Phase 7 | 🔨 Đang làm. Tiến độ từng bước **chỉ** ghi ở `docs/FRONTEND_PLAN.md` §0 và §11, không chép lại ở đây |
 | Phase 6 (Redis) | Chưa làm, làm sau Phase 7 |
 
 ### 1.4 Cách đặt câu hỏi cho người dùng: tư duy người thiết kế hệ thống
@@ -298,7 +297,7 @@ và `reconcileStuckPayments()`: cùng tiến trình nên cùng một sổ, khôn
 ```
 Design.md                  đặc tả gốc + lộ trình
 docs/FRONTEND_PLAN.md      kế hoạch phase 7 (frontend): thứ tự bước, user flow, wireframe, điểm chờ chốt
-web/                       frontend (phase 7, CHƯA có; cấu trúc dự kiến: FRONTEND_PLAN.md §7)
+web/                       frontend (phase 7; cấu trúc: FRONTEND_PLAN.md §7)
 docker-compose.yml         Postgres (chỉ nghe 127.0.0.1)
 .env / .env.example        bí mật (KHÔNG commit) / mẫu
 db/migrations/NNN_*.sql    cấu trúc DB, chạy đúng 1 lần, theo thứ tự

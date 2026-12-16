@@ -211,6 +211,6 @@ npm run check   # Postgres → typecheck → toàn bộ test → quét bí mật
 | `docs/FRONTEND_PLAN.md` | Kế hoạch phase 7: thứ tự bước, user flow, cấu trúc nội dung, API còn thiếu, điểm chờ chốt |
 | `docs/wireframes/` | Wireframe đã duyệt của mọi màn hình + danh sách tự kiểm tra (`README.md`) |
 | `web/` | Frontend, Nginx phục vụ ở `http://localhost:8088`. **Mọi file trong đây đều công khai** |
-| `web/js/` | `dom.js` (nơi duy nhất tạo thẻ: `el()`), `api.js` (nơi duy nhất gọi mạng), `router.js`, `state.js` (ai đăng nhập), `format.js`, `messages.js` (mã lỗi → câu chữ), `components/`, `pages/` |
+| `web/js/` | `dom.js` (nơi duy nhất tạo thẻ: `el()`), `api.js` (nơi duy nhất gọi mạng), `router.js`, `state.js` (ai đăng nhập), `format.js`, `messages.js` (mã lỗi → câu chữ), `cart.js` (tính giỏ vé), `poll.js` (hỏi lại server theo chu kỳ khi tab đang mở), `components/`, `pages/` |
 | `api/test/frontend-safety.test.ts` | Quét `web/`: cấm chèn HTML từ chuỗi, `eval`, CDN, mã viết thẳng trong HTML |
 | `nginx/default.conf` | Nginx: file tĩnh + chuyển `/api/` cho Fastify, ghi đè `X-Forwarded-For` |

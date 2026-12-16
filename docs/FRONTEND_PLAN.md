@@ -17,7 +17,8 @@
 | 7.3 | API còn thiếu (§5) | ✅ Xong 2026-12-15 |
 | 7.4 | Nginx đứng trước | ✅ Xong 2026-12-15 |
 | 7.5 | Lớp nền frontend | ✅ Xong 2026-12-16 |
-| 7.6 → 7.13 | Xem §2 | ⏳ Chưa làm |
+| 7.6 | Trang chủ + chi tiết sự kiện | 🔶 Xong 2026-12-16, chờ người dùng duyệt chốt nhóm |
+| 7.7 → 7.13 | Xem §2 | ⏳ Chưa làm. Trước 7.7: hỏi lại §10 điểm 5 (ai viết DOM) |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
 
@@ -196,6 +197,12 @@ luật riêng, "cố ý chưa làm".
 | Đơn, Vé của tôi | Đơn: phân trang con trỏ 20 đơn, nút "Xem thêm"; trạng thái đơn dùng chung một hàm với trang thanh toán. Vé: nhóm theo sự kiện; **mã vé che mặc định** (bearer credential), không nằm trên URL, không lưu `localStorage` |
 | Tài khoản | Đổi mật khẩu phải nhập mật khẩu hiện tại; đăng xuất mọi thiết bị có khung xác nhận ngay dưới nút; chưa làm: đổi email, danh sách thiết bị, 2FA |
 
+**Chi tiết quyết khi code 7.6 (bản vẽ không ghi hoặc hai bản vẽ khác nhau):**
+- "Sắp hết" (màu nhấn) = còn dưới 10 vé, tức không đủ một đơn tối đa.
+- Nút − / + "tắt" bằng `aria-disabled`, không bằng `disabled`: người dùng bàn phím không bị mất con trỏ khi chạm giới hạn.
+- Điện thoại vẫn có link "← Tất cả sự kiện" (theo mockup 08; wireframe 03 không vẽ). Dưới 350px, số còn lại xuống dòng riêng.
+- Phần đầu trang chi tiết theo wireframe 03 (ngày giờ là một dòng chữ), chưa dùng khối ngày lớn màu xanh của mockup 08.
+
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
 ```
@@ -370,11 +377,11 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| 🔶 2026-12-16 | 7.6.1 | Trang chủ: gọi API, vẽ thẻ sự kiện | theo §10.5 | Thấy đúng các sự kiện trong DB |
-| 🔶 2026-12-16 | 7.6.2 | Trang chủ: 4 trạng thái còn lại (đang tải, rỗng, lỗi) | Cùng | Tắt API → thấy thông báo lỗi; mạng chậm (DevTools) → thấy "đang tải" *AI làm và thử cả các trạng thái bằng Edge chạy ẩn (người dùng giao)* |
-| 🔶 2026-12-16 | 7.6.3 | Chi tiết sự kiện: thông tin + bảng loại vé; id lạ → 404 | theo §10.5 | `#/events/999999` thấy "Không tìm thấy sự kiện" *Cột "Số lượng" và tự cập nhật số vé mỗi 30 giây (wireframe 03 mục 4) chưa có: làm cùng 7.6.4* |
-| ⬜ | 7.6.4 | Ô chọn số lượng + tổng tạm tính (chưa giữ chỗ) | theo §10.5 | Tổng đổi khi đổi số lượng; không quá 10 |
-| ⬜ | 7.6.5 | Kiểm tra bằng tay theo danh sách + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |
+| ✅ 2026-12-16 | 7.6.1 | Trang chủ: gọi API, vẽ thẻ sự kiện | theo §10.5 | Thấy đúng các sự kiện trong DB |
+| ✅ 2026-12-16 | 7.6.2 | Trang chủ: 4 trạng thái còn lại (đang tải, rỗng, lỗi) | Cùng | Tắt API → thấy thông báo lỗi; mạng chậm (DevTools) → thấy "đang tải" *AI làm và thử cả các trạng thái bằng Edge chạy ẩn (người dùng giao)* |
+| ✅ 2026-12-16 | 7.6.3 | Chi tiết sự kiện: thông tin + bảng loại vé; id lạ → 404 | theo §10.5 | `#/events/999999` thấy "Không tìm thấy sự kiện" |
+| ✅ 2026-12-16 | 7.6.4 | Ô chọn số lượng + tổng tạm tính (chưa giữ chỗ) | theo §10.5 | Tổng đổi khi đổi số lượng; không quá 10 *Kèm tự cập nhật số vé mỗi 30 giây. Nút "Giữ chỗ" để việc 7.8.1: chưa có gì để nó làm* |
+| 🔶 2026-12-16 | 7.6.5 | Kiểm tra bằng tay theo danh sách + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt *AI đi hết danh sách bằng Edge chạy ẩn trên hệ thống thật (Nginx, API, DB), gồm tắt API, bàn phím, bề rộng 320–1100px* |
 
 ### Nhóm 7.7: Đăng nhập, đăng ký
 

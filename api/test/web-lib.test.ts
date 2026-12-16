@@ -1,6 +1,6 @@
 // Các hàm không cần trình duyệt của web/js: định dạng, router, api. Không cần DB.
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 
 // import động theo URL: file .js của web/ được kiểm tra kiểu bằng tsconfig.web.json, không phải tsconfig này
 const load = (path: string) => import(new URL(`../../web/js/${path}`, import.meta.url).href);
@@ -10,6 +10,8 @@ const { isInternalUrl } = await load("dom.js");
 const { api, ApiError, onSessionLost } = await load("api.js");
 const { messageFor } = await load("messages.js");
 const { stockOf } = await load("pages/event.js");
+const { canAdd, countOf, fitToStock, totalOf } = await load("cart.js");
+const { pollWhileVisible } = await load("poll.js");
 
 describe("format.js", () => {
   it("tiền VND kiểu Việt Nam", () => {
@@ -157,9 +159,122 @@ describe("trang chi tiết sự kiện: chữ ở cột Còn lại", () => {
     assert.deepEqual(stock(300_000, 0), ["sold-out", "Hết vé"]);
   });
   it("chưa có giá là chưa mở bán dù kho còn vé; giá 0 đồng là vé miễn phí, vẫn bán", () => {
-    assert.deepEqual(stock(null, 200), ["closed", "Chưa mở bán"]);
-    assert.deepEqual(stock(null, 0), ["closed", "Chưa mở bán"]);
+    assert.deepEqual(stock(null, 200), ["closed", "—"]);
+    assert.deepEqual(stock(null, 0), ["closed", "—"]);
     assert.deepEqual(stock(0, 50), ["open", "50 vé"]);
+  });
+});
+
+describe("cart.js: chọn số lượng vé", () => {
+  const type = (id: number, price: number | null, available_qty: number) => ({ id, name: `L${id}`, price, available_qty });
+  const vip = type(1, 2_000_000, 12);
+  const normal = type(2, 500_000, 3);
+
+  it("tạm tính và số vé", () => {
+    const cart = new Map([[1, 2], [2, 1]]);
+    assert.equal(countOf(cart), 3);
+    assert.equal(totalOf([vip, normal], cart), 4_500_000);
+    assert.equal(totalOf([vip, normal], new Map()), 0);
+  });
+  it("không chọn quá số còn lại, không quá 10 vé TỔNG CỘNG mọi loại", () => {
+    assert.equal(canAdd(normal, new Map([[2, 2]])), true);
+    assert.equal(canAdd(normal, new Map([[2, 3]])), false);
+    assert.equal(canAdd(vip, new Map([[1, 7], [2, 2]])), true);
+    assert.equal(canAdd(vip, new Map([[1, 8], [2, 2]])), false);
+    assert.equal(canAdd(normal, new Map([[1, 10]])), false);
+  });
+  it("hết vé hoặc chưa mở bán thì không chọn được; vé 0 đồng thì được", () => {
+    assert.equal(canAdd(type(3, 300_000, 0), new Map()), false);
+    assert.equal(canAdd(type(4, null, 100), new Map()), false);
+    assert.equal(canAdd(type(5, 0, 5), new Map()), true);
+  });
+  it("số vé tụt xuống: chỉ hạ loại bị vượt, giữ nguyên loại khác, báo đúng loại nào", () => {
+    const cart = new Map([[1, 4], [2, 3], [3, 1], [9, 2]]);
+    const reduced = fitToStock([vip, type(2, 500_000, 2), type(3, 300_000, 0)], cart);
+    assert.deepEqual(reduced, [{ name: "L2", left: 2 }, { name: "L3", left: 0 }]);
+    assert.deepEqual([...cart], [[1, 4], [2, 2]]); // loại 3 hết vé, loại 9 đã bị gỡ khỏi sự kiện
+    assert.deepEqual(fitToStock([vip, type(2, 500_000, 50)], cart), []);
+    assert.deepEqual([...cart], [[1, 4], [2, 2]]); // vé nhiều lên thì không tự tăng số đã chọn
+  });
+});
+
+describe("poll.js: hỏi lại theo chu kỳ", () => {
+  const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+  const setup = (task: () => Promise<unknown>) => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    mock.method(console, "warn", () => {});
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    (globalThis as { document?: unknown }).document = doc;
+    const controller = new AbortController();
+    pollWhileVisible(task, { delay: () => 1000, signal: controller.signal });
+    return {
+      leave: () => controller.abort(),
+      show: (visible: boolean) => {
+        doc.visibilityState = visible ? "visible" : "hidden";
+        doc.dispatchEvent(new Event("visibilitychange"));
+      },
+    };
+  };
+  afterEach(() => {
+    mock.timers.reset();
+    mock.restoreAll();
+    delete (globalThis as { document?: unknown }).document;
+  });
+
+  it("đều đặn khi tab mở; ẩn thì ngừng; quay lại thì hỏi ngay; rời trang thì thôi hẳn", async () => {
+    let calls = 0;
+    const page = setup(async () => void calls++);
+    assert.equal(calls, 0);
+    for (const expected of [1, 2]) {
+      mock.timers.tick(1000);
+      await settle();
+      assert.equal(calls, expected);
+    }
+    page.show(false);
+    mock.timers.tick(60_000);
+    await settle();
+    assert.equal(calls, 2);
+    page.show(true);
+    await settle();
+    assert.equal(calls, 3);
+    page.leave();
+    page.show(true);
+    mock.timers.tick(60_000);
+    await settle();
+    assert.equal(calls, 3);
+  });
+  it("hỏi hỏng thì lần sau vẫn hỏi tiếp", async () => {
+    let calls = 0;
+    setup(async () => { calls++; throw new Error("mất mạng"); });
+    for (const expected of [1, 2, 3]) {
+      mock.timers.tick(1000);
+      await settle();
+      assert.equal(calls, expected);
+    }
+  });
+  it("đang hỏi dở mà quay lại tab nhiều lần: không hỏi chồng lên nhau", async () => {
+    let calls = 0;
+    let finish = () => {};
+    const page = setup(() => (calls++, new Promise<void>((resolve) => (finish = resolve))));
+    mock.timers.tick(1000);
+    for (let i = 0; i < 5; i++) { page.show(false); page.show(true); }
+    await settle();
+    assert.equal(calls, 1);
+    finish();
+    await settle();
+    mock.timers.tick(1000);
+    assert.equal(calls, 2);
+  });
+  it("ẩn tab đúng lúc đang hỏi dở: trả lời về rồi cũng không hẹn lần sau", async () => {
+    let calls = 0;
+    let finish = () => {};
+    const page = setup(() => (calls++, new Promise<void>((resolve) => (finish = resolve))));
+    mock.timers.tick(1000);
+    page.show(false);
+    finish();
+    await settle();
+    mock.timers.tick(60_000);
+    assert.equal(calls, 1);
   });
 });
 
