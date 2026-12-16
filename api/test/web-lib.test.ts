@@ -14,7 +14,8 @@ const { canAdd, countOf, fitToStock, itemsOf, parseCart, totalOf } = await load(
 const { checkInput, placeError, safeNext } = await load("pages/auth.js");
 const { pollWhileVisible } = await load("poll.js");
 const { createKeyring, postUntilAnswered } = await load("idempotent.js");
-const { orderFace } = await load("pages/order.js");
+const { askAgainDelay, declineText, orderFace, payFailure } = await load("pages/order.js");
+const { formatCountdown, noteServerTime, secondsUntil, serverNow } = await load("clock.js");
 
 describe("format.js", () => {
   it("tiền VND kiểu Việt Nam", () => {
@@ -461,15 +462,76 @@ describe("event.js: lỗi khi giữ chỗ", () => {
 });
 
 describe("order.js: bộ mặt của đơn chỉ theo lời server", () => {
-  it("đang xác nhận thanh toán thì không bao giờ là hết hạn", () => {
-    const face = (status: string, payment: string | null = null) =>
-      orderFace({ status, latest_payment: payment && { status: payment, failure_code: null } });
+  const face = (status: string, payment: string | null = null, overdue = false) =>
+    orderFace({ status, latest_payment: payment && { status: payment, failure_code: null } }, overdue);
+  it("còn giờ", () => {
     assert.equal(face("held"), "waiting");
     assert.equal(face("held", "failed"), "waiting");
     assert.equal(face("held", "processing"), "confirming");
-    assert.equal(face("expired"), "expired");
-    assert.equal(face("expired", "failed"), "expired");
-    assert.equal(face("paid", "succeeded"), "paid");
     assert.equal(face("trang-thai-moi"), "unknown");
+  });
+  it("đồng hồ về 0: không tự kết luận hết hạn, chỉ server mới được nói", () => {
+    assert.equal(face("held", null, true), "checking");
+    assert.equal(face("held", "failed", true), "checking");
+    assert.equal(face("held", "processing", true), "late");
+  });
+  it("server đã kết luận thì đồng hồ không còn ý nghĩa", () => {
+    for (const overdue of [false, true]) {
+      assert.equal(face("expired", "failed", overdue), "expired");
+      assert.equal(face("paid", "succeeded", overdue), "paid");
+    }
+  });
+});
+
+describe("order.js: lỗi khi thanh toán", () => {
+  it("mã 402 viết hoa và failure_code viết thường ra cùng một câu", () => {
+    for (const code of ["CARD_DECLINED", "card_declined"]) assert.equal(declineText(code), "Thẻ bị từ chối. Hãy thử thẻ khác.");
+    for (const code of ["INSUFFICIENT_FUNDS", "insufficient_funds"]) assert.equal(declineText(code), "Tài khoản không đủ tiền.");
+    for (const code of ["PAYMENT_CANCELED", "ma_la", null]) assert.equal(declineText(code), "Thanh toán không thành công.");
+  });
+  it("mỗi mã lỗi ra đúng việc làm tiếp", () => {
+    const fail = (status: number, code: string) => payFailure(new ApiError(status, code, { requestId: "req-1" }));
+    assert.equal(fail(402, "CARD_DECLINED").then, "declined");
+    assert.equal(fail(402, "MA_MOI").then, "declined");
+    assert.equal(fail(409, "PAYMENT_IN_PROGRESS").then, "elsewhere");
+    assert.equal(fail(409, "ORDER_ALREADY_PAID").then, "paid");
+    assert.equal(fail(409, "ORDER_EXPIRED").then, "expired");
+    assert.equal(fail(0, "NETWORK_ERROR").then, "retry");
+    assert.equal(fail(503, "SERVER_BUSY").then, "retry");
+    for (const [status, code] of [[409, "ORDER_NOT_PAYABLE"], [422, "IDEMPOTENCY_KEY_REUSED"]] as const) {
+      assert.deepEqual(fail(status, code), { text: "Đơn này không thể thanh toán. Mã yêu cầu: req-1", then: "reload" });
+    }
+    assert.deepEqual(fail(500, "INTERNAL_ERROR"), { text: "Có lỗi xảy ra. Mã yêu cầu: req-1", then: "reload" });
+  });
+  it("hỏi lại: 3 giây trong 30 giây đầu, sau đó 10 giây", () => {
+    assert.deepEqual([0, 29_999, 30_000, 600_000].map(askAgainDelay), [3_000, 3_000, 10_000, 10_000]);
+  });
+});
+
+describe("clock.js: đếm ngược theo giờ server", () => {
+  const SERVER = Date.parse("2026-12-16T13:00:00Z");
+  afterEach(() => mock.timers.reset());
+  it("máy khách chạy nhanh hay chậm 5 phút vẫn đếm đúng", () => {
+    for (const skew of [5 * 60_000, -5 * 60_000]) {
+      mock.timers.enable({ apis: ["Date"], now: SERVER + skew });
+      noteServerTime("Wed, 16 Dec 2026 13:00:00 GMT", Date.now());
+      assert.equal(secondsUntil("2026-12-16T13:10:00.000Z"), 600);
+      mock.timers.tick(60_000);
+      assert.equal(secondsUntil("2026-12-16T13:10:00.000Z"), 540);
+      mock.timers.reset();
+    }
+  });
+  it("lệch dưới 1 giây thì giữ nguyên, header thiếu hoặc hỏng thì bỏ qua", () => {
+    mock.timers.enable({ apis: ["Date"], now: SERVER });
+    noteServerTime("Wed, 16 Dec 2026 13:00:00 GMT", SERVER);
+    const before = serverNow();
+    noteServerTime("Wed, 16 Dec 2026 13:00:01 GMT", SERVER + 200);
+    noteServerTime(null, SERVER);
+    noteServerTime("khong phai gio", SERVER);
+    assert.equal(serverNow(), before);
+  });
+  it("không bao giờ âm; hiện đủ 2 chữ số", () => {
+    assert.equal(secondsUntil("2020-01-01T00:00:00Z"), 0);
+    assert.deepEqual([0, 47, 60, 522, 900].map(formatCountdown), ["00:00", "00:47", "01:00", "08:42", "15:00"]);
   });
 });

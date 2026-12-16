@@ -1,4 +1,5 @@
 // NƠI DUY NHẤT gọi fetch. Mọi kiểu hỏng (mất mạng, Nginx báo 502, lỗi nghiệp vụ) đều thành MỘT loại lỗi: ApiError.
+import { noteServerTime } from "./clock.js";
 
 // Cổng thanh toán có tối đa 10 giây để trả lời; chờ lâu hơn hẳn thế mới coi là mất liên lạc
 const TIMEOUT_MS = 20_000;
@@ -62,6 +63,7 @@ async function request(method, path, { body, idempotencyKey, signal } = {}) {
       cache: "no-store", // đơn hàng, vé là dữ liệu riêng: không để lại bản sao trên ổ đĩa
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
+    noteServerTime(response.headers.get("date"), Date.now());
     const isJson = response.headers.get("content-type")?.includes("application/json");
     if (isJson) data = await response.json();
   } catch (error) {

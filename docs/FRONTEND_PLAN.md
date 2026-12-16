@@ -221,6 +221,17 @@ luật riêng, "cố ý chưa làm".
 - Giỏ lưu trong `sessionStorage` bị xóa ngay khi đọc lại, không tự hiện lại ở lần mua sau.
 - Rời trang lúc đang gửi: không hủy request, xong thì báo "Đã giữ chỗ: đơn #N", không kéo người dùng về.
 
+**Chi tiết quyết khi code 7.8.4–7.8.7 (bản vẽ không ghi):**
+- Độ lệch giờ lấy lúc **nhận** trả lời (không lấy giữa lúc gửi và nhận: thanh toán có thể mất 10 giây), cập nhật ở mọi request, bỏ qua chênh lệch dưới 1 giây.
+- Bỏ mã chống trùng chỉ khi server trả lời rõ (4xx). Mất mạng hoặc 5xx thì giữ: tiền có thể đã bị trừ.
+- `ORDER_EXPIRED` → đọc lại đơn rồi mới báo. Server xét giờ trước khi xét thanh toán đang chạy, nên tab khác có thể đang trả dở: lúc đó hiện bộ mặt ⑥, không nói "chưa bị trừ tiền".
+- Gửi lại 2 lần vẫn mất mạng: đọc lại đơn; server chưa ghi nhận gì thì nút thành "Thử lại" (cùng mã).
+- Đang xác nhận: đồng hồ vẫn chạy nhưng bỏ câu "Sau đó vé được trả lại", vì worker không nhả vé lúc này.
+- Đang chờ khách trả tiền: không hỏi định kỳ, chỉ hỏi khi quay lại tab hoặc hết giờ.
+- Câu trả lời cũ về muộn (hỏi trước khi bấm Thanh toán) bị bỏ, không đè lên kết quả mới.
+- Rời trang lúc đang trả: không hủy, kết quả hiện bằng thông báo nổi.
+- Worker không chạy thì đơn quá giờ đứng ở "Đang kiểm tra đơn…" (đúng thiết kế: chỉ server được nói hết hạn).
+
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
 ```
@@ -418,10 +429,10 @@ bảng mã lỗi → câu hiển thị.
 | ✅ 2026-12-16 | 7.8.1 | Nút Giữ chỗ: sinh `Idempotency-Key` lúc bấm, khóa nút khi đang gửi | theo §10.5 | Bấm nhanh 2 lần → chỉ 1 đơn trong DB *`js/idempotent.js` (dùng lại cho thanh toán). Thử làm mất trả lời liên tục: server nhận 8 lần gửi, DB 1 đơn* |
 | ✅ 2026-12-16 | 7.8.2 | Các lỗi 409 (`SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`) | theo §10.5 | Mỗi lỗi hiện đúng câu |
 | ✅ 2026-12-16 | 7.8.3 | Trang thanh toán: tên sự kiện, dòng vé, tổng | theo §10.5 | Tải lại trang vẫn đủ thông tin *Chưa có đồng hồ (7.8.4) và nút Thanh toán (7.8.5)* |
-| ⬜ | 7.8.4 | Đồng hồ đếm ngược theo `expires_at` **của server** | theo §10.5 | Chỉnh giờ máy tính sai → đồng hồ vẫn đúng |
-| ⬜ | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công |
-| ⬜ | 7.8.6 | 202 → "Đang xác nhận…" + polling `latest_payment` | Cùng | Tắt cổng giả → 202; bật lại + worker → tự chuyển thành công hoặc thất bại |
-| ⬜ | 7.8.7 | Hết giờ: `expired` → "Hết hạn"; còn `processing` → "đang xác nhận" (§5) | Cùng | Thử cả 2 tình huống |
+| ✅ 2026-12-16 | 7.8.4 | Đồng hồ đếm ngược theo `expires_at` **của server** | theo §10.5 | Chỉnh giờ máy tính sai → đồng hồ vẫn đúng *`js/clock.js`: lệch lấy từ header `Date`. Thử máy nhanh và chậm 5 phút: vẫn khớp DB* |
+| ✅ 2026-12-16 | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công *Link "Xem vé" còn dẫn tới trang chưa có (7.9)* |
+| ✅ 2026-12-16 | 7.8.6 | 202 → "Đang xác nhận…" + polling `latest_payment` | Cùng | Tắt cổng giả → 202; bật lại + worker → tự chuyển thành công hoặc thất bại *Thử tắt cổng giả rồi bật lại cùng worker: tự về thất bại hoặc thành công, không cần F5* |
+| ✅ 2026-12-16 | 7.8.7 | Hết giờ: `expired` → "Hết hạn"; còn `processing` → "đang xác nhận" (§5) | Cùng | Thử cả 2 tình huống *Kèm ca 2 tab: tab kia đang trả thì không nói "chưa bị trừ tiền"* |
 | ⬜ | 7.8.8 | Kiểm tra bằng tay + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |
 
 ### Nhóm 7.9: Vé của tôi và Tài khoản
