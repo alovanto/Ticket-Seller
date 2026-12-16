@@ -15,12 +15,12 @@ export function emptyView(title, hint) {
   return el("div", { class: "state" }, el("h1", null, title), el("p", null, hint));
 }
 
-/** Địa chỉ sai hoặc thứ cần xem không tồn tại: thử lại cũng vô ích, nên cho lối về. @param {string} title @param {string} hint */
-export function notFoundView(title, hint) {
+/** Địa chỉ sai hoặc thứ cần xem không tồn tại: thử lại cũng vô ích, nên cho lối về. @param {string} title @param {string} hint @param {{ href: string, text: string }} [back] */
+export function notFoundView(title, hint, back = { href: "#/", text: "Về trang sự kiện" }) {
   return el("div", { class: "state" },
     el("h1", null, title),
     el("p", null, hint),
-    el("a", { href: "#/", role: "button" }, "Về trang sự kiện"));
+    el("a", { href: back.href, role: "button" }, back.text));
 }
 
 /** @param {unknown} error @param {{ onRetry: () => unknown }} options */

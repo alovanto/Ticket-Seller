@@ -9,10 +9,12 @@ const { isSessionLost, loginUrl, matchRoute } = await load("router.js");
 const { isInternalUrl } = await load("dom.js");
 const { api, ApiError, onSessionLost } = await load("api.js");
 const { messageFor } = await load("messages.js");
-const { stockOf } = await load("pages/event.js");
-const { canAdd, countOf, fitToStock, totalOf } = await load("cart.js");
+const { holdFailure, stockOf } = await load("pages/event.js");
+const { canAdd, countOf, fitToStock, itemsOf, parseCart, totalOf } = await load("cart.js");
 const { checkInput, placeError, safeNext } = await load("pages/auth.js");
 const { pollWhileVisible } = await load("poll.js");
+const { createKeyring, postUntilAnswered } = await load("idempotent.js");
+const { orderFace } = await load("pages/order.js");
 
 describe("format.js", () => {
   it("tiền VND kiểu Việt Nam", () => {
@@ -353,5 +355,121 @@ describe("auth.js: kiểm tra sớm và chỗ hiện lỗi", () => {
     assert.equal(placeError(new ApiError(401, "INVALID_CREDENTIALS"), false).text, "Sai email hoặc mật khẩu.");
     assert.equal(placeError(new ApiError(400, "VALIDATION_ERROR"), false).text, "Sai email hoặc mật khẩu.");
     assert.equal(placeError(new Error("bug"), false).text, "Có lỗi xảy ra");
+  });
+});
+
+describe("idempotent.js: mã chống trùng", () => {
+  afterEach(() => mock.restoreAll());
+  const alive = () => new AbortController().signal;
+  const json = (status: number, body: unknown, headers = {}) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+  /** Chạy với đồng hồ giả; mỗi phần tử là câu trả lời của một lần gửi (Error = mất mạng) */
+  async function send(answers: (Response | Error)[], signal = alive(), onRetry = () => {}) {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const sent: { key: string | undefined; body: unknown }[] = [];
+    mock.method(globalThis, "fetch", async (_path: string, init: { headers: Record<string, string>; body: string }) => {
+      sent.push({ key: init.headers["idempotency-key"], body: init.body });
+      const answer = answers[sent.length - 1];
+      if (!(answer instanceof Response)) throw answer ?? new Error("gửi quá số lần");
+      return answer;
+    });
+    let done = false;
+    const result = postUntilAnswered("/api/orders", { body: { items: [1] }, idempotencyKey: "ma-cua-lan-bam", signal, onRetry })
+      .then((value: unknown) => ({ value }), (error: { code: string }) => ({ error }))
+      .finally(() => { done = true; });
+    for (let i = 0; i < 50 && !done; i++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      mock.timers.tick(1000);
+    }
+    const outcome = await result;
+    mock.timers.reset();
+    return { sent, ...outcome } as { sent: typeof sent; value?: unknown; error?: { code: string } };
+  }
+
+  it("cùng nội dung -> cùng mã; đổi nội dung hoặc forget -> mã mới; server chấp nhận dạng mã", () => {
+    const ring = createKeyring();
+    const first = ring.keyFor("A");
+    assert.match(first, /^[A-Za-z0-9_-]{8,100}$/);
+    assert.equal(ring.keyFor("A"), first);
+    const second = ring.keyFor("B");
+    assert.notEqual(second, first);
+    ring.forget();
+    assert.notEqual(ring.keyFor("B"), second);
+  });
+  it("mất mạng rồi 503 rồi được: mọi lần gửi cùng mã, cùng nội dung", async () => {
+    let retries = 0;
+    const { sent, value } = await send(
+      [new Error("mất mạng"), json(503, { error: { code: "SERVER_BUSY" } }, { "retry-after": "2" }), json(201, { order: { id: 7 } })],
+      alive(), () => retries++);
+    assert.deepEqual(value, { order: { id: 7 } });
+    assert.equal(sent.length, 3);
+    assert.equal(retries, 2);
+    assert.equal(new Set(sent.map((s) => JSON.stringify(s))).size, 1);
+    assert.equal(sent[0]?.key, "ma-cua-lan-bam");
+  });
+  it("mất mạng mãi: thử 3 lần rồi báo lỗi, không gửi vô tận", async () => {
+    const { sent, error } = await send(Array.from({ length: 9 }, () => new Error("mất mạng")));
+    assert.equal(sent.length, 3);
+    assert.equal(error?.code, "NETWORK_ERROR");
+  });
+  it("lỗi đã rõ (hết vé, mất phiên): không gửi lại", async () => {
+    for (const [status, code] of [[409, "SOLD_OUT"], [401, "UNAUTHENTICATED"], [500, "INTERNAL_ERROR"]] as const) {
+      const { sent, error } = await send([json(status, { error: { code } })]);
+      assert.equal(sent.length, 1, code);
+      assert.equal(error?.code, code);
+      mock.restoreAll();
+    }
+  });
+  it("rời trang trong lúc chờ: không gửi lại nữa", async () => {
+    const page = new AbortController();
+    const { sent } = await send([new Error("mất mạng"), json(201, {})], page.signal, () => page.abort());
+    assert.equal(sent.length, 1);
+  });
+});
+
+describe("cart.js: gửi đi và mang qua trang Đăng nhập", () => {
+  it("cùng một giỏ ra cùng một nội dung dù bấm theo thứ tự nào; bỏ loại 0 vé", () => {
+    const expected = [{ ticket_type_id: 2, qty: 1 }, { ticket_type_id: 10, qty: 3 }];
+    assert.deepEqual(itemsOf(new Map([[10, 3], [2, 1], [5, 0]])), expected);
+    assert.deepEqual(itemsOf(new Map([[2, 1], [10, 3]])), expected);
+  });
+  it("đọc lại đúng giỏ đã lưu", () => {
+    const cart = new Map([[2, 1], [10, 3]]);
+    assert.deepEqual(parseCart(JSON.stringify(itemsOf(cart))), cart);
+  });
+  it("dữ liệu hỏng hoặc bị sửa -> giỏ trống, không văng lỗi", () => {
+    const item = (id: unknown, qty: unknown) => JSON.stringify([{ ticket_type_id: id, qty }]);
+    for (const bad of [null, "", "{", "null", "5", "{}", "[null]", item(1, 11), item(1, -1), item(1, 0), item(1, 1.5), item(1, "2"), item("1", 2)]) {
+      assert.equal(parseCart(bad).size, 0, String(bad));
+    }
+  });
+});
+
+describe("event.js: lỗi khi giữ chỗ", () => {
+  it("mỗi mã lỗi ra đúng việc làm tiếp, không in câu hay id nội bộ của server", () => {
+    const then = (status: number, code: string) => holdFailure(new ApiError(status, code)).then;
+    assert.equal(then(409, "SOLD_OUT"), "refresh");
+    assert.equal(then(404, "TICKET_TYPE_NOT_FOUND"), "refresh");
+    assert.equal(then(409, "TOO_MANY_ACTIVE_HOLDS"), "orders");
+    assert.equal(then(409, "EVENT_ALREADY_STARTED"), "close");
+    assert.equal(then(422, "IDEMPOTENCY_KEY_REUSED"), "new-key");
+    assert.equal(then(400, "TOO_MANY_TICKETS"), "new-key");
+    assert.equal(then(0, "NETWORK_ERROR"), "retry");
+    assert.equal(then(503, "SERVER_BUSY"), "retry");
+    assert.equal(holdFailure(new Error("bug")).text, "Chưa giữ chỗ được. Có lỗi xảy ra");
+  });
+});
+
+describe("order.js: bộ mặt của đơn chỉ theo lời server", () => {
+  it("đang xác nhận thanh toán thì không bao giờ là hết hạn", () => {
+    const face = (status: string, payment: string | null = null) =>
+      orderFace({ status, latest_payment: payment && { status: payment, failure_code: null } });
+    assert.equal(face("held"), "waiting");
+    assert.equal(face("held", "failed"), "waiting");
+    assert.equal(face("held", "processing"), "confirming");
+    assert.equal(face("expired"), "expired");
+    assert.equal(face("expired", "failed"), "expired");
+    assert.equal(face("paid", "succeeded"), "paid");
+    assert.equal(face("trang-thai-moi"), "unknown");
   });
 });

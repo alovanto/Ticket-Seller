@@ -212,6 +212,15 @@ luật riêng, "cố ý chưa làm".
 - Đăng xuất mà mất mạng: báo "Bạn CHƯA được đăng xuất", giữ nguyên trạng thái. Cookie `HttpOnly` chỉ server xóa được.
 - Trang công khai không biết ngay khi tab khác đăng xuất: thanh điều hướng còn email cũ tới lần bấm vào trang cần đăng nhập. Chấp nhận được vì server chặn mọi request.
 
+**Chi tiết quyết khi code 7.8.1–7.8.3 (bản vẽ không ghi):**
+- Mất mạng hoặc 503: web tự gửi lại 2 lần (sau 1 giây, 3 giây, cộng một khoảng ngẫu nhiên, và không sớm hơn `Retry-After`), cùng mã, cùng nội dung chụp lúc bấm. Vẫn hỏng thì nút thành "Thử lại", bấm là gửi lại cùng mã.
+- Trình duyệt cũng **tự gửi lại** POST khi kết nối đứt (thấy khi thử bằng Edge): mã chống trùng cần cả khi code không tự gửi lại.
+- Mã chỉ nhớ trong bộ nhớ của trang. Mất mạng rồi F5 thì lần bấm sau là mã mới: có thể thành 2 đơn, bị chặn bởi giới hạn 2 đơn đang giữ.
+- Nút "Giữ chỗ" tắt bằng `aria-disabled` như nút − / +. Trong lúc gửi, nút − / + cũng tắt.
+- Luôn hỏi server rồi mới chuyển sang Đăng nhập (chờ 401), không đoán theo tên đang nhớ: tab khác có thể vừa đăng nhập.
+- Giỏ lưu trong `sessionStorage` bị xóa ngay khi đọc lại, không tự hiện lại ở lần mua sau.
+- Rời trang lúc đang gửi: không hủy request, xong thì báo "Đã giữ chỗ: đơn #N", không kéo người dùng về.
+
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
 ```
@@ -406,9 +415,9 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.8.1 | Nút Giữ chỗ: sinh `Idempotency-Key` lúc bấm, khóa nút khi đang gửi | theo §10.5 | Bấm nhanh 2 lần → chỉ 1 đơn trong DB |
-| ⬜ | 7.8.2 | Các lỗi 409 (`SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`) | theo §10.5 | Mỗi lỗi hiện đúng câu |
-| ⬜ | 7.8.3 | Trang thanh toán: tên sự kiện, dòng vé, tổng | theo §10.5 | Tải lại trang vẫn đủ thông tin |
+| ✅ 2026-12-16 | 7.8.1 | Nút Giữ chỗ: sinh `Idempotency-Key` lúc bấm, khóa nút khi đang gửi | theo §10.5 | Bấm nhanh 2 lần → chỉ 1 đơn trong DB *`js/idempotent.js` (dùng lại cho thanh toán). Thử làm mất trả lời liên tục: server nhận 8 lần gửi, DB 1 đơn* |
+| ✅ 2026-12-16 | 7.8.2 | Các lỗi 409 (`SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`) | theo §10.5 | Mỗi lỗi hiện đúng câu |
+| ✅ 2026-12-16 | 7.8.3 | Trang thanh toán: tên sự kiện, dòng vé, tổng | theo §10.5 | Tải lại trang vẫn đủ thông tin *Chưa có đồng hồ (7.8.4) và nút Thanh toán (7.8.5)* |
 | ⬜ | 7.8.4 | Đồng hồ đếm ngược theo `expires_at` **của server** | theo §10.5 | Chỉnh giờ máy tính sai → đồng hồ vẫn đúng |
 | ⬜ | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công |
 | ⬜ | 7.8.6 | 202 → "Đang xác nhận…" + polling `latest_payment` | Cùng | Tắt cổng giả → 202; bật lại + worker → tự chuyển thành công hoặc thất bại |

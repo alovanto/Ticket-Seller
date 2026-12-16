@@ -46,3 +46,40 @@ export function fitToStock(types, cart) {
   for (const id of cart.keys()) if (!ids.has(id)) cart.delete(id);
   return reduced;
 }
+
+/** Nội dung gửi cho server. Sắp theo id để cùng một giỏ luôn ra cùng một nội dung, dù bấm theo thứ tự nào. @param {Cart} cart */
+export function itemsOf(cart) {
+  return [...cart].filter(([, qty]) => qty > 0).sort(([a], [b]) => a - b)
+    .map(([ticket_type_id, qty]) => ({ ticket_type_id, qty }));
+}
+
+// Giữ lựa chọn khi phải đi vòng qua trang Đăng nhập. sessionStorage: chỉ tab này thấy, đóng tab là mất.
+/** @param {string} eventId */
+const storageKey = (eventId) => `cart:${eventId}`;
+
+/** @param {string} eventId @param {Cart} cart */
+export function saveCart(eventId, cart) {
+  sessionStorage.setItem(storageKey(eventId), JSON.stringify(itemsOf(cart)));
+}
+
+/** Lấy ra rồi xóa luôn: lựa chọn cũ không tự hiện lại ở lần mua sau. @param {string} eventId @returns {Cart} */
+export function takeCart(eventId) {
+  const saved = sessionStorage.getItem(storageKey(eventId));
+  sessionStorage.removeItem(storageKey(eventId));
+  return parseCart(saved);
+}
+
+/** Người dùng sửa được sessionStorage: hỏng hoặc vô lý thì coi như chưa chọn gì. @param {string | null} text @returns {Cart} */
+export function parseCart(text) {
+  /** @type {Cart} */
+  const cart = new Map();
+  try {
+    for (const { ticket_type_id: id, qty } of JSON.parse(text ?? "[]")) {
+      if (!Number.isSafeInteger(id) || !Number.isSafeInteger(qty) || qty < 1) return new Map();
+      cart.set(id, qty);
+    }
+  } catch {
+    return new Map();
+  }
+  return countOf(cart) <= MAX_PER_ORDER ? cart : new Map();
+}

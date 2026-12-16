@@ -9,6 +9,7 @@ import { loginPage, registerPage } from "./pages/auth.js";
 import { eventPage } from "./pages/event.js";
 import { homePage } from "./pages/home.js";
 import { notFoundPage } from "./pages/not-found.js";
+import { orderPage } from "./pages/order.js";
 import { startRouter } from "./router.js";
 import { ensureUser, getUser, onUserChange, setUser } from "./state.js";
 
@@ -39,6 +40,7 @@ startRouter({
     { pattern: "#/events/:id", page: eventPage, loading: () => loadingView({ heading: true }) },
     { pattern: "#/login", page: loginPage },
     { pattern: "#/register", page: registerPage },
+    { pattern: "#/orders/:id", page: orderPage, needsLogin: true, loading: () => loadingView({ heading: true }) },
     { pattern: "#/account", page: accountPage, needsLogin: true },
   ],
   notFound: notFoundPage,

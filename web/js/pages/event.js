@@ -1,11 +1,14 @@
 // Chi tiết sự kiện và chọn vé. Bản vẽ: docs/wireframes/03-chi-tiet-su-kien.html
-// Chưa có nút Giữ chỗ: việc 7.8.1 (cần đăng nhập trước, việc 7.7).
 import { api, ApiError } from "../api.js";
-import { canAdd, countOf, fitToStock, MAX_PER_ORDER, totalOf } from "../cart.js";
+import { canAdd, countOf, fitToStock, itemsOf, MAX_PER_ORDER, saveCart, takeCart, totalOf } from "../cart.js";
 import { notFoundView } from "../components/status.js";
+import { showToast } from "../components/toast.js";
 import { el, replaceContent } from "../dom.js";
 import { formatDateTime, formatMoney } from "../format.js";
+import { createKeyring, isUncertain, postUntilAnswered } from "../idempotent.js";
+import { messageFor } from "../messages.js";
 import { pollWhileVisible } from "../poll.js";
+import { isSessionLost, loginUrl } from "../router.js";
 
 /** @typedef {import("../cart.js").TicketType} TicketType */
 /** @typedef {{ id: number, name: string, venue: string, starts_at: string, ticket_types: TicketType[] }} EventDetail */
@@ -35,9 +38,10 @@ export async function eventPage({ params, signal }) {
   /** @type {Node} */
   let body = el("p", { class: "no-tickets" }, "Chưa có loại vé nào được mở bán.");
   if (event.ticket_types.length > 0) {
-    const picker = ticketPicker(event.ticket_types);
+    const refresh = async () => picker.update((await load()).ticket_types);
+    const picker = ticketPicker(event.ticket_types, { eventId: String(event.id), refresh, signal });
     body = picker.node;
-    pollWhileVisible(async () => picker.update((await load()).ticket_types), { delay: refreshDelay, signal });
+    pollWhileVisible(refresh, { delay: refreshDelay, signal });
   }
 
   return el("article", { class: "event" },
@@ -51,28 +55,59 @@ export async function eventPage({ params, signal }) {
 }
 
 /**
- * Bảng loại vé + nút − / + + tạm tính. Cập nhật tại chỗ, không vẽ lại cả bảng: vẽ lại thì cứ 30 giây
+ * Lỗi của server khi giữ chỗ -> câu hiển thị và việc làm tiếp.
+ * @param {unknown} error
+ * @returns {{ text: string, then: "refresh" | "orders" | "close" | "new-key" | "retry" | null }}
+ */
+export function holdFailure(error) {
+  const code = error instanceof ApiError ? error.code : "";
+  switch (code) {
+    case "SOLD_OUT": return { text: "Số vé còn lại vừa thay đổi, không đủ cho lựa chọn của bạn.", then: "refresh" };
+    case "TICKET_TYPE_NOT_FOUND": return { text: "Một loại vé không còn mở bán.", then: "refresh" };
+    case "TOO_MANY_ACTIVE_HOLDS": return { text: "Bạn đang giữ 2 đơn chưa thanh toán.", then: "orders" };
+    case "EVENT_ALREADY_STARTED": return { text: "Sự kiện đã bắt đầu, không bán vé nữa.", then: "close" };
+    case "TOO_MANY_TICKETS":
+    case "IDEMPOTENCY_KEY_REUSED":
+    case "VALIDATION_ERROR": return { text: "Có lỗi với lựa chọn vé, vui lòng chọn lại.", then: "new-key" };
+  }
+  return { text: `Chưa giữ chỗ được. ${messageFor(error)}`, then: isUncertain(error) ? "retry" : null };
+}
+
+/**
+ * Bảng loại vé + nút − / + + tạm tính + nút Giữ chỗ. Cập nhật tại chỗ, không vẽ lại cả bảng: vẽ lại thì cứ 30 giây
  * nút đang được chọn bằng bàn phím lại biến mất dưới tay người dùng.
  * @param {TicketType[]} initial
+ * @param {{ eventId: string, refresh: () => Promise<void>, signal: AbortSignal }} options
  */
-function ticketPicker(initial) {
+function ticketPicker(initial, { eventId, refresh, signal }) {
   let types = initial;
-  /** @type {import("../cart.js").Cart} */
-  const cart = new Map();
+  const cart = takeCart(eventId); // có sẵn khi vừa đi đăng nhập về
+  const keyring = createKeyring();
+  let sending = false;
+  let closed = false; // server nói sự kiện đã bắt đầu
   /** @type {Map<number, ReturnType<typeof ticketRow>>} */
   const rows = new Map();
 
   const tbody = el("tbody", null);
   const summary = el("p", { class: "summary", "aria-live": "polite", "aria-atomic": "true" });
   const notice = el("p", { class: "stock-notice", role: "status" });
+  const error = el("p", { class: "form-error", role: "alert" });
+  const submit = el("button", { type: "submit" }, "Giữ chỗ");
+  const holdBar = el("div", { class: "hold-bar" },
+    summary,
+    el("p", { class: "hint" }, `Tối đa ${MAX_PER_ORDER} vé mỗi đơn. Vé được giữ 10 phút để thanh toán.`),
+    error,
+    submit);
 
   /** @param {number} id @param {1 | -1} step */
   function change(id, step) {
     const type = types.find((t) => t.id === id);
     const qty = cart.get(id) ?? 0;
-    if (!type || (step > 0 ? !canAdd(type, cart) : qty === 0)) return;
+    if (sending || !type || (step > 0 ? !canAdd(type, cart) : qty === 0)) return;
     cart.set(id, qty + step);
     notice.textContent = "";
+    error.textContent = "";
+    submit.textContent = "Giữ chỗ";
     draw();
   }
 
@@ -80,41 +115,93 @@ function ticketPicker(initial) {
     const nodes = types.map((type) => {
       const row = rows.get(type.id) ?? ticketRow(type, change);
       rows.set(type.id, row);
-      row.draw(type, cart.get(type.id) ?? 0, canAdd(type, cart));
+      const qty = cart.get(type.id) ?? 0;
+      row.draw(type, qty, { less: !sending && qty > 0, more: !sending && canAdd(type, cart), closed });
       return row.node;
     });
     // Chỉ xếp lại khi có loại vé được thêm, bớt hoặc đổi thứ tự
     if (nodes.length !== tbody.children.length || nodes.some((node, i) => node !== tbody.children[i])) {
       replaceContent(tbody, ...nodes);
     }
+    // Giống nút − / +: không dùng "disabled" để người dùng bàn phím không mất con trỏ; hold() tự kiểm tra lại
+    submit.setAttribute("aria-disabled", String(sending || countOf(cart) === 0));
     const count = `${countOf(cart)} vé · Tạm tính `;
     const total = formatMoney(totalOf(types, cart));
     // Không đổi thì không đụng vào, để trình đọc màn hình không đọc lại mỗi 30 giây
     if (summary.textContent !== count + total) replaceContent(summary, el("span", null, count), el("b", null, total));
   }
 
-  draw();
+  /** @param {Event} event */
+  async function hold(event) {
+    event.preventDefault();
+    if (sending || closed || countOf(cart) === 0) return;
+    // Chụp lại nội dung và mã NGAY LÚC BẤM: số vé tự cập nhật giữa chừng không được làm lần gửi lại khác lần đầu.
+    // Không gửi giá hay tổng tiền: server tự lấy từ DB.
+    const items = itemsOf(cart);
+    const idempotencyKey = keyring.keyFor(JSON.stringify(items));
+    sending = true;
+    error.textContent = "";
+    notice.textContent = "";
+    submit.textContent = "Đang giữ chỗ…";
+    draw();
+    try {
+      const { order } = await postUntilAnswered("/api/orders", {
+        body: { items }, idempotencyKey, signal,
+        onRetry: () => { error.textContent = "Chưa giữ chỗ được, đang thử lại…"; },
+      });
+      if (signal.aborted) showToast(`Đã giữ chỗ: đơn #${order.id}.`); // đã sang trang khác: báo, không kéo về
+      else location.hash = `#/orders/${order.id}`;
+    } catch (cause) {
+      if (signal.aborted) return;
+      if (isSessionLost(cause)) {
+        // Khách chọn vé trước, đăng nhập sau. Server nói 401 mới tính: tab khác có thể vừa đăng nhập xong
+        saveCart(eventId, cart);
+        location.hash = loginUrl(location.hash);
+        return;
+      }
+      sending = false;
+      await showFailure(cause);
+    }
+  }
+
+  /** @param {unknown} cause */
+  async function showFailure(cause) {
+    const { text, then } = holdFailure(cause);
+    submit.textContent = then === "retry" ? "Thử lại" : "Giữ chỗ";
+    if (then === "orders") replaceContent(error, el("span", null, `${text} `), el("a", { href: "#/orders" }, "Xem đơn của tôi"));
+    else error.textContent = text;
+    if (then === "new-key") keyring.forget();
+    if (then === "close") {
+      closed = true;
+      holdBar.replaceWith(error);
+    }
+    draw();
+    // Tải lại hỏng thì thôi: câu lỗi vẫn đúng, vòng cập nhật 30 giây sẽ hỏi tiếp
+    if (then === "refresh") await refresh().catch(() => {});
+  }
+
+  /** @param {TicketType[]} fresh */
+  function update(fresh) {
+    types = fresh;
+    const reduced = fitToStock(types, cart);
+    if (reduced.length > 0) {
+      notice.textContent = reduced.map(({ name, left }) => left === 0
+        ? `Loại vé ${name} vừa hết. Đã bỏ khỏi lựa chọn của bạn.`
+        : `Loại vé ${name} chỉ còn ${left} vé. Đã giảm số bạn chọn.`).join(" ");
+    }
+    draw();
+  }
+
+  update(initial); // không chỉ draw(): giỏ mang về từ trang Đăng nhập có thể đã vượt số vé còn lại
   return {
-    node: el("form", { id: "hold-form" },
+    node: el("form", { id: "hold-form", onSubmit: hold },
       el("table", { class: "ticket-types" },
         el("thead", null, el("tr", null,
           ["Loại vé", "Giá", "Còn lại", "Số lượng"].map((title) => el("th", { scope: "col" }, title)))),
         tbody),
       notice,
-      el("div", { class: "hold-bar" },
-        summary,
-        el("p", { class: "hint" }, `Tối đa ${MAX_PER_ORDER} vé mỗi đơn. Vé được giữ 10 phút để thanh toán.`))),
-    /** @param {TicketType[]} fresh */
-    update(fresh) {
-      types = fresh;
-      const reduced = fitToStock(types, cart);
-      if (reduced.length > 0) {
-        notice.textContent = reduced.map(({ name, left }) => left === 0
-          ? `Loại vé ${name} vừa hết. Đã bỏ khỏi lựa chọn của bạn.`
-          : `Loại vé ${name} chỉ còn ${left} vé. Đã giảm số bạn chọn.`).join(" ");
-      }
-      draw();
-    },
+      holdBar),
+    update,
   };
 }
 
@@ -135,8 +222,8 @@ function ticketRow({ id, name }, change) {
 
   return {
     node,
-    /** @param {TicketType} type @param {number} qty @param {boolean} more còn thêm được nữa không */
-    draw(type, qty, more) {
+    /** @param {TicketType} type @param {number} qty @param {{ less: boolean, more: boolean, closed: boolean }} can */
+    draw(type, qty, can) {
       const stock = stockOf(type);
       node.className = stock.state;
       price.textContent = type.price === null ? "—" : formatMoney(type.price);
@@ -144,9 +231,10 @@ function ticketRow({ id, name }, change) {
       output.textContent = String(qty);
       // Không dùng "disabled": nút bị tắt ngay dưới tay thì người dùng bàn phím mất con trỏ.
       // Bấm vào nút mờ không sao: change() tự kiểm tra lại giới hạn.
-      minus.setAttribute("aria-disabled", String(qty === 0));
-      plus.setAttribute("aria-disabled", String(!more));
-      if (quantity.firstChild !== contents[stock.state]) replaceContent(quantity, contents[stock.state]);
+      minus.setAttribute("aria-disabled", String(!can.less));
+      plus.setAttribute("aria-disabled", String(!can.more));
+      if (can.closed) replaceContent(quantity);
+      else if (quantity.firstChild !== contents[stock.state]) replaceContent(quantity, contents[stock.state]);
     },
   };
 }
