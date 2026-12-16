@@ -370,8 +370,8 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.6.1 | Trang chủ: gọi API, vẽ thẻ sự kiện | theo §10.5 | Thấy đúng các sự kiện trong DB |
-| ⬜ | 7.6.2 | Trang chủ: 4 trạng thái còn lại (đang tải, rỗng, lỗi) | Cùng | Tắt API → thấy thông báo lỗi; mạng chậm (DevTools) → thấy "đang tải" |
+| 🔶 2026-12-16 | 7.6.1 | Trang chủ: gọi API, vẽ thẻ sự kiện | theo §10.5 | Thấy đúng các sự kiện trong DB *Link "Xem vé" ra trang 404 tới khi xong 7.6.3* |
+| 🔶 2026-12-16 | 7.6.2 | Trang chủ: 4 trạng thái còn lại (đang tải, rỗng, lỗi) | Cùng | Tắt API → thấy thông báo lỗi; mạng chậm (DevTools) → thấy "đang tải" *AI làm và thử cả các trạng thái bằng Edge chạy ẩn (người dùng giao)* |
 | ⬜ | 7.6.3 | Chi tiết sự kiện: thông tin + bảng loại vé; id lạ → 404 | theo §10.5 | `#/events/999999` thấy "Không tìm thấy sự kiện" |
 | ⬜ | 7.6.4 | Ô chọn số lượng + tổng tạm tính (chưa giữ chỗ) | theo §10.5 | Tổng đổi khi đổi số lượng; không quá 10 |
 | ⬜ | 7.6.5 | Kiểm tra bằng tay theo danh sách + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |

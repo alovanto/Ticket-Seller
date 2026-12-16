@@ -21,6 +21,11 @@ describe("format.js", () => {
     assert.equal(dateParts("2027-01-10T02:05:00.000Z").weekday, "Chủ Nhật");
     assert.throws(() => formatDateTime("khong phai ngay"));
   });
+  it("thứ viết tắt cho danh sách: đủ 7 ngày, tính theo ngày Việt Nam", () => {
+    // 04/01/2027 là thứ Hai. 17:30 UTC = 00:30 hôm sau ở Việt Nam, nên bắt đầu từ ngày 03 giờ UTC
+    const week = [3, 4, 5, 6, 7, 8, 9].map((d) => dateParts(`2027-01-0${d}T17:30:00.000Z`).weekdayShort);
+    assert.deepEqual(week, ["Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7", "CN"]);
+  });
 });
 
 describe("router.js: URL -> màn hình", () => {

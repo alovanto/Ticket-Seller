@@ -8,6 +8,8 @@ const parts = new Intl.DateTimeFormat("en-GB", {
 });
 /** @type {Record<string, string>} */
 const WEEKDAYS = { Mon: "Thứ Hai", Tue: "Thứ Ba", Wed: "Thứ Tư", Thu: "Thứ Năm", Fri: "Thứ Sáu", Sat: "Thứ Bảy", Sun: "Chủ Nhật" };
+/** @type {Record<string, string>} */
+const WEEKDAYS_SHORT = { Mon: "Th 2", Tue: "Th 3", Wed: "Th 4", Thu: "Th 5", Fri: "Th 6", Sat: "Th 7", Sun: "CN" };
 
 /** 1500000 -> "1.500.000 ₫" @param {number} vnd */
 export function formatMoney(vnd) {
@@ -23,6 +25,7 @@ export function dateParts(iso) {
     day: p.day ?? "", month: p.month ?? "", year: p.year ?? "",
     time: `${p.hour}:${p.minute}`,
     weekday: WEEKDAYS[p.weekday ?? ""] ?? "",
+    weekdayShort: WEEKDAYS_SHORT[p.weekday ?? ""] ?? "",
   };
 }
 
