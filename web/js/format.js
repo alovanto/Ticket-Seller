@@ -29,8 +29,8 @@ export function dateParts(iso) {
   };
 }
 
-/** "20:00 · Thứ Sáu, 08/01/2027" @param {string} iso */
+/** "Thứ Sáu, 08/01/2027 · 20:00" @param {string} iso */
 export function formatDateTime(iso) {
   const d = dateParts(iso);
-  return `${d.time} · ${d.weekday}, ${d.day}/${d.month}/${d.year}`;
+  return `${d.weekday}, ${d.day}/${d.month}/${d.year} · ${d.time}`;
 }

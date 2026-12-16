@@ -11,7 +11,7 @@ const LOADING_DELAY_MS = 300; // nhanh hơn thế thì không hiện "đang tả
  * @property {AbortSignal} signal bị hủy khi rời màn hình: truyền vào api.get, và dùng để dừng hẹn giờ
  */
 /** @typedef {(context: PageContext) => Node | Promise<Node>} Page */
-/** @typedef {{ pattern: string, page: Page }} Route */
+/** @typedef {{ pattern: string, page: Page, loading?: () => Node }} Route loading: khung xám riêng, không có thì dùng khung chung */
 
 /**
  * "#/events/12?x=1" + "#/events/:id" -> { route, params: { id: "12" }, query }
@@ -55,7 +55,7 @@ export function startRouter({ root, routes, notFound, onNavigate }) {
     const match = matchRoute(routes, location.hash);
     onNavigate(match ? (location.hash.split("?")[0] || "#/") : "");
     const page = match ? match.route.page : notFound;
-    const loading = setTimeout(() => replaceContent(root, loadingView()), LOADING_DELAY_MS);
+    const loading = setTimeout(() => replaceContent(root, (match?.route.loading ?? loadingView)()), LOADING_DELAY_MS);
     signal.addEventListener("abort", () => clearTimeout(loading));
 
     /** @type {Node} */

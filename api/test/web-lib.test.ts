@@ -9,6 +9,7 @@ const { matchRoute } = await load("router.js");
 const { isInternalUrl } = await load("dom.js");
 const { api, ApiError, onSessionLost } = await load("api.js");
 const { messageFor } = await load("messages.js");
+const { stockOf } = await load("pages/event.js");
 
 describe("format.js", () => {
   it("tiền VND kiểu Việt Nam", () => {
@@ -16,8 +17,8 @@ describe("format.js", () => {
     assert.equal(formatMoney(0).replace(/\s/g, " "), "0 ₫");
   });
   it("giờ UTC -> giờ Việt Nam, kể cả khi sang ngày hôm sau", () => {
-    assert.equal(formatDateTime("2027-01-08T13:00:00.000Z"), "20:00 · Thứ Sáu, 08/01/2027");
-    assert.equal(formatDateTime("2026-12-31T17:30:00.000Z"), "00:30 · Thứ Sáu, 01/01/2027");
+    assert.equal(formatDateTime("2027-01-08T13:00:00.000Z"), "Thứ Sáu, 08/01/2027 · 20:00");
+    assert.equal(formatDateTime("2026-12-31T17:30:00.000Z"), "Thứ Sáu, 01/01/2027 · 00:30");
     assert.equal(dateParts("2027-01-10T02:05:00.000Z").weekday, "Chủ Nhật");
     assert.throws(() => formatDateTime("khong phai ngay"));
   });
@@ -142,6 +143,23 @@ describe("state.js: ai đang đăng nhập", () => {
     answer(guest());
     await asking;
     assert.equal(state.getUser()?.email, "an@example.com");
+  });
+});
+
+describe("trang chi tiết sự kiện: chữ ở cột Còn lại", () => {
+  const stock = (price: number | null, available_qty: number) => {
+    const s = stockOf({ price, available_qty });
+    return [s.state, s.text];
+  };
+  it("đang bán, sắp hết, hết vé", () => {
+    assert.deepEqual(stock(300_000, 10), ["open", "10 vé"]);
+    assert.deepEqual(stock(300_000, 9), ["low", "9 vé"]);
+    assert.deepEqual(stock(300_000, 0), ["sold-out", "Hết vé"]);
+  });
+  it("chưa có giá là chưa mở bán dù kho còn vé; giá 0 đồng là vé miễn phí, vẫn bán", () => {
+    assert.deepEqual(stock(null, 200), ["closed", "Chưa mở bán"]);
+    assert.deepEqual(stock(null, 0), ["closed", "Chưa mở bán"]);
+    assert.deepEqual(stock(0, 50), ["open", "50 vé"]);
   });
 });
 

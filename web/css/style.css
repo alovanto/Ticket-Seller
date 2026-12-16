@@ -102,6 +102,7 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
 .state button, .state a[role="button"] { width: auto; min-height: 44px; }
 .request-id { font-size: 0.85rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .skeleton { height: 3.5rem; margin-bottom: 1rem; background: #e4e4df; }
+.skeleton.heading { height: 4.5rem; width: 60%; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── Trang chủ ───────────────────────────────────────────────── */
@@ -126,6 +127,22 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
   color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .outline-link:hover { background: var(--ink); color: var(--paper); text-decoration: none; }
 
+/* ── Chi tiết sự kiện ────────────────────────────────────────── */
+.event { margin: 0; padding: 0; background: none; } /* Pico vẽ <article> thành thẻ nền xám */
+.back-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 0.5rem; font-weight: 600; text-decoration: none; }
+.event h1 { overflow-wrap: anywhere; margin-top: 0; }
+.event-meta { margin-bottom: 2rem; overflow-wrap: anywhere; }
+.event-meta time b { font-weight: 800; color: var(--accent); }
+.no-tickets { padding-top: 1.5rem; border-top: var(--rule); }
+.ticket-types { margin-bottom: 0; border-top: var(--rule); font-variant-numeric: tabular-nums; }
+.ticket-types :is(th, td) { padding: 0.9rem 1rem 0.9rem 0; background: none; border-bottom: var(--rule-thin); }
+.ticket-types thead th { padding-block: 0.5rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.ticket-types tbody th { font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }
+.ticket-types .type-price, .ticket-types .type-left { white-space: nowrap; }
+.ticket-types .low .type-left { color: var(--accent); font-weight: 800; }
+.ticket-types :is(.sold-out, .closed) :is(th, td) { color: var(--ink-soft); }
+.ticket-types .sold-out th { text-decoration: line-through; }
+
 /* ── Điện thoại ──────────────────────────────────────────────── */
 @media (max-width: 600px) {
   body > header.site-header { margin-top: 0; padding: 0.6rem 1rem; border-inline: 0; }
@@ -140,4 +157,13 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
   .event-row time, .event-row > div { grid-column: 1 / -1; }
   .event-row time > *, .event-row time .year-slash { display: inline; }
   .event-row .price { text-align: left; }
+  .wide-only { display: none; }
+  .event-meta .venue { display: block; }
+  /* Mỗi loại vé xếp 2 dòng: tên, rồi "giá · còn N vé". Bên phải để dành cho nút − / + (việc 7.6.4) */
+  .ticket-types thead { display: none; }
+  .ticket-types tbody tr { display: block; padding: 0.75rem 0; border-bottom: var(--rule-thin); }
+  .ticket-types tbody :is(th, td) { display: inline; padding: 0; border: 0; vertical-align: baseline; }
+  .ticket-types tbody th { display: block; }
+  .ticket-types .type-left::before { content: " · "; }
+  .ticket-types :is(.open, .low) .type-left::before { content: " · còn "; }
 }

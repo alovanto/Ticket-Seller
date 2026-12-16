@@ -1,8 +1,10 @@
 // Khởi động: nối các mảnh lại với nhau.
 import { onSessionLost } from "./api.js";
 import { renderHeader } from "./components/header.js";
+import { loadingView } from "./components/status.js";
 import { showToast } from "./components/toast.js";
 import { messageFor } from "./messages.js";
+import { eventPage } from "./pages/event.js";
 import { homePage } from "./pages/home.js";
 import { notFoundPage } from "./pages/not-found.js";
 import { startRouter } from "./router.js";
@@ -30,7 +32,10 @@ onSessionLost((error) => {
 
 startRouter({
   root,
-  routes: [{ pattern: "#/", page: homePage }],
+  routes: [
+    { pattern: "#/", page: homePage },
+    { pattern: "#/events/:id", page: eventPage, loading: () => loadingView({ heading: true }) },
+  ],
   notFound: notFoundPage,
   onNavigate: (next) => {
     path = next;
