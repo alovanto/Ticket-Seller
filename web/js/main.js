@@ -10,6 +10,8 @@ import { eventPage } from "./pages/event.js";
 import { homePage } from "./pages/home.js";
 import { notFoundPage } from "./pages/not-found.js";
 import { orderPage } from "./pages/order.js";
+import { ordersPage } from "./pages/orders.js";
+import { ticketsPage } from "./pages/tickets.js";
 import { startRouter } from "./router.js";
 import { ensureUser, getUser, onUserChange, setUser } from "./state.js";
 
@@ -18,9 +20,13 @@ const root = /** @type {HTMLElement} */ (document.getElementById("app"));
 const REVOKED_NOTICE = "revoked-notice-shown";
 
 let path = "#/";
+let dismissRevoked = () => {};
 const drawHeader = () => renderHeader(header, path);
 onUserChange(() => {
-  if (getUser()) sessionStorage.removeItem(REVOKED_NOTICE);
+  if (getUser()) {
+    sessionStorage.removeItem(REVOKED_NOTICE);
+    dismissRevoked(); // đã đăng nhập lại: câu "bạn đã bị đăng xuất" không còn đúng
+  }
   drawHeader();
 });
 
@@ -29,7 +35,7 @@ onSessionLost((error) => {
   // Cookie cũ còn đó nên server báo lại mã này ở mọi lần mở trang: chỉ nói với người dùng một lần mỗi tab
   if (error.code === "SESSION_REVOKED" && !sessionStorage.getItem(REVOKED_NOTICE)) {
     sessionStorage.setItem(REVOKED_NOTICE, "1");
-    showToast(messageFor(error), { error: true });
+    dismissRevoked = showToast(messageFor(error), { error: true });
   }
 });
 
@@ -41,6 +47,8 @@ startRouter({
     { pattern: "#/login", page: loginPage },
     { pattern: "#/register", page: registerPage },
     { pattern: "#/orders/:id", page: orderPage, needsLogin: true, loading: () => loadingView({ heading: true }) },
+    { pattern: "#/orders", page: ordersPage, needsLogin: true },
+    { pattern: "#/tickets", page: ticketsPage, needsLogin: true },
     { pattern: "#/account", page: accountPage, needsLogin: true },
   ],
   notFound: notFoundPage,

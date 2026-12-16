@@ -1,6 +1,7 @@
 // Đăng nhập và Đăng ký. Bản vẽ: docs/wireframes/04-dang-nhap-dang-ky.html
 // Mật khẩu chỉ nằm trong ô nhập và trong request: không vào biến dùng chung, storage, URL hay log.
 import { api, ApiError } from "../api.js";
+import { countDownRetry } from "../components/retry-countdown.js";
 import { showToast } from "../components/toast.js";
 import { el, replaceContent } from "../dom.js";
 import { messageFor } from "../messages.js";
@@ -9,12 +10,12 @@ import { ensureUser, getUser, setUser } from "../state.js";
 /** @typedef {import("../router.js").PageContext} PageContext */
 /** @typedef {"email" | "password"} Field */
 
-const PASSWORD_MIN = 12;
-const PASSWORD_MAX = 128;
-const PASSWORD_RULE = `Mật khẩu cần từ ${PASSWORD_MIN} đến ${PASSWORD_MAX} ký tự.`;
+export const PASSWORD_MIN = 12;
+export const PASSWORD_MAX = 128;
+export const PASSWORD_RULE = `Mật khẩu cần từ ${PASSWORD_MIN} đến ${PASSWORD_MAX} ký tự.`;
 const BAD_EMAIL = "Email chưa đúng định dạng.";
 const BAD_CREDENTIALS = "Sai email hoặc mật khẩu.";
-const DEFAULT_WAIT_SECONDS = 30; // 429 mà thiếu Retry-After
+export const DEFAULT_WAIT_SECONDS = 30; // 429 mà thiếu Retry-After
 
 const LOGIN = { title: "Đăng nhập", submit: "Đăng nhập", sending: "Đang đăng nhập…", autocomplete: "current-password" };
 const REGISTER = { title: "Tạo tài khoản", submit: "Tạo tài khoản", sending: "Đang tạo tài khoản…", autocomplete: "new-password" };
@@ -31,6 +32,11 @@ export function safeNext(value) {
   return value !== null && /^#\/[A-Za-z0-9/_-]*$/.test(value) ? value : null;
 }
 
+/** Đếm giống server: sau khi chuẩn hóa, "ệ" là 1 ký tự dù gõ bằng bộ gõ nào. @param {string} password */
+export function passwordLength(password) {
+  return [...password.normalize("NFKC")].length;
+}
+
 /**
  * Kiểm tra sớm cho đỡ một lượt gửi. Server vẫn kiểm tra lại tất cả.
  * @param {{ email: string, password: string }} input
@@ -43,8 +49,7 @@ export function checkInput({ email, password }, registering) {
   if (email.trim() === "") errors.email = "Vui lòng nhập email.";
   else if (!email.includes("@")) errors.email = BAD_EMAIL;
 
-  // Đếm giống server: sau khi chuẩn hóa, "ệ" là 1 ký tự dù gõ bằng bộ gõ nào
-  const length = [...password.normalize("NFKC")].length;
+  const length = passwordLength(password);
   if (length === 0) errors.password = "Vui lòng nhập mật khẩu.";
   else if (registering && (length < PASSWORD_MIN || length > PASSWORD_MAX)) errors.password = PASSWORD_RULE;
   return errors;
@@ -141,20 +146,11 @@ function authPage({ query, signal }, registering) {
 
   /** Bị chặn tạm (429): nút đếm lùi rồi tự bật lại. @param {number} seconds */
   function countDown(seconds) {
-    // So với mốc thời gian, không trừ dần: tab ẩn thì trình duyệt làm chậm hẹn giờ, trừ dần sẽ đếm thiếu
-    const until = performance.now() + seconds * 1000;
-    const tick = () => {
-      if (signal.aborted) return;
-      const left = Math.ceil((until - performance.now()) / 1000);
-      if (left <= 0) {
-        clearErrors();
-        setSubmit(text.submit, false);
-        return;
-      }
-      setSubmit(`Thử lại sau ${left} giây`, true);
-      setTimeout(tick, 1000);
-    };
-    tick();
+    countDownRetry(seconds, {
+      signal,
+      onTick: (left) => setSubmit(`Thử lại sau ${left} giây`, true),
+      onDone: () => { clearErrors(); setSubmit(text.submit, false); },
+    });
   }
 
   /** @param {unknown} error */

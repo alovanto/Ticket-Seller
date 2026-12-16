@@ -3,7 +3,7 @@ import { el } from "../dom.js";
 
 const SUCCESS_MS = 5_000;
 
-/** @param {string} message @param {{ error?: boolean }} [options] */
+/** @param {string} message @param {{ error?: boolean }} [options] @returns {() => void} gọi để gỡ thông báo khi nó không còn đúng */
 export function showToast(message, { error = false } = {}) {
   /** @type {HTMLDivElement} */
   const toast = el("div", { class: error ? "toast error" : "toast", role: error ? "alert" : null },
@@ -11,4 +11,5 @@ export function showToast(message, { error = false } = {}) {
     el("button", { type: "button", "aria-label": "Đóng thông báo", onClick: () => toast.remove() }, "×"));
   document.getElementById("toasts")?.append(toast);
   if (!error) setTimeout(() => toast.remove(), SUCCESS_MS);
+  return () => toast.remove();
 }

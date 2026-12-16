@@ -15,6 +15,9 @@ const { checkInput, placeError, safeNext } = await load("pages/auth.js");
 const { pollWhileVisible } = await load("poll.js");
 const { createKeyring, postUntilAnswered } = await load("idempotent.js");
 const { askAgainDelay, declineText, orderFace, payFailure } = await load("pages/order.js");
+const { orderSummary } = await load("pages/orders.js");
+const { groupByEvent, maskCode } = await load("pages/tickets.js");
+const { checkPasswords, placePasswordError } = await load("pages/account.js");
 const { formatCountdown, noteServerTime, secondsUntil, serverNow } = await load("clock.js");
 
 describe("format.js", () => {
@@ -533,5 +536,67 @@ describe("clock.js: đếm ngược theo giờ server", () => {
   it("không bao giờ âm; hiện đủ 2 chữ số", () => {
     assert.equal(secondsUntil("2020-01-01T00:00:00Z"), 0);
     assert.deepEqual([0, 47, 60, 522, 900].map(formatCountdown), ["00:00", "00:47", "01:00", "08:42", "15:00"]);
+  });
+});
+
+describe("orders.js: câu trạng thái trong danh sách đơn", () => {
+  const show = (status: string, payment: string | null, left: number) => orderSummary(
+    { status, latest_payment: payment && { status: payment, failure_code: null }, created_at: "2026-12-12T14:04:00Z" }, left);
+  it("mỗi bộ mặt ra đúng câu và nhãn nút", () => {
+    assert.deepEqual(show("held", null, 372), { status: "Đang giữ chỗ · còn 06:12", action: "Thanh toán tiếp", pending: false });
+    assert.equal(show("held", "failed", 372).action, "Thanh toán tiếp");
+    assert.deepEqual(show("paid", "succeeded", 0), { status: "Đã thanh toán · đặt lúc 12/12/2026 21:04", action: "Xem vé", pending: false });
+    assert.deepEqual(show("expired", null, 0), { status: "Hết hạn · chưa bị trừ tiền", action: "Xem đơn", pending: false });
+  });
+  it("chưa có kết luận thì hỏi lại server, không tự nói hết hạn", () => {
+    for (const left of [0, 100]) {
+      assert.deepEqual(show("held", "processing", left), { status: "Đang xác nhận thanh toán", action: "Xem đơn", pending: true });
+    }
+    assert.deepEqual(show("held", null, 0), { status: "Đang kiểm tra đơn", action: "Xem đơn", pending: true });
+  });
+});
+
+describe("tickets.js", () => {
+  const ticket = (event_id: number, starts_at: string) => ({ event_id, starts_at, code: "x" });
+  it("sắp diễn ra trước, đã diễn ra xuống cuối với cái mới nhất lên đầu", () => {
+    const groups = groupByEvent([
+      ticket(1, "2026-10-01T12:00:00Z"), ticket(2, "2026-11-01T12:00:00Z"),
+      ticket(3, "2027-01-01T12:00:00Z"), ticket(3, "2027-01-01T12:00:00Z"), ticket(4, "2027-02-01T12:00:00Z"),
+    ], Date.parse("2026-12-17T00:00:00Z"));
+    assert.deepEqual(
+      groups.map((g: { past: boolean; tickets: { event_id: number }[] }) => [g.tickets[0]?.event_id, g.tickets.length, g.past]),
+      [[3, 2, false], [4, 1, false], [2, 1, true], [1, 1, true]],
+    );
+  });
+  it("sự kiện vừa bắt đầu chưa bị coi là đã diễn ra: khách đến muộn vẫn cần vé", () => {
+    const pastAt = (now: string) => groupByEvent([ticket(1, "2026-12-17T12:00:00Z")], Date.parse(now))[0].past;
+    assert.equal(pastAt("2026-12-17T15:00:00Z"), false);
+    assert.equal(pastAt("2026-12-18T00:00:01Z"), true);
+  });
+  it("che mã: chỉ lộ 4 ký tự cuối", () => {
+    assert.equal(maskCode("Xk3_p9Lq0ZtA2mWv8RbK7Q"), "•".repeat(18) + "bK7Q");
+  });
+});
+
+describe("account.js: đổi mật khẩu", () => {
+  const good = "mot cau dai de nho";
+  it("kiểm tra sớm hai ô", () => {
+    assert.deepEqual(checkPasswords({ current: "ngan", next: good }), {}); // mật khẩu cũ có thể theo luật cũ
+    assert.deepEqual(Object.keys(checkPasswords({ current: "", next: "" })), ["current", "next"]);
+    for (const next of ["a".repeat(11), "a".repeat(129)]) assert.match(checkPasswords({ current: good, next }).next, /12 đến 128/);
+    const old = "mật khẩu cũ dài";
+    assert.match(checkPasswords({ current: old.normalize("NFD"), next: old.normalize("NFC") }).next, /phải khác/);
+  });
+  it("lỗi của server ra đúng chỗ", () => {
+    const place = (status: number, code: string) => placePasswordError(new ApiError(status, code)).place;
+    assert.equal(place(403, "INVALID_CURRENT_PASSWORD"), "current");
+    assert.equal(place(400, "PASSWORD_UNCHANGED"), "next");
+    assert.equal(place(400, "PASSWORD_TOO_SHORT"), "next");
+    assert.equal(place(429, "TOO_MANY_ATTEMPTS"), "form");
+  });
+  it("mất mạng: không khẳng định là đổi thất bại", () => {
+    const { text } = placePasswordError(new ApiError(0, "NETWORK_ERROR"));
+    assert.match(text, /chưa rõ/);
+    assert.doesNotMatch(text, /Chưa đổi được/);
   });
 });

@@ -29,6 +29,12 @@ export function dateParts(iso) {
   };
 }
 
+/** "08/01/2027" @param {string} iso */
+export function formatDate(iso) {
+  const { day, month, year } = dateParts(iso);
+  return `${day}/${month}/${year}`;
+}
+
 /** "Thứ Sáu, 08/01/2027 · 20:00" @param {string} iso */
 export function formatDateTime(iso) {
   const d = dateParts(iso);

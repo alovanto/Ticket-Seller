@@ -232,6 +232,15 @@ luật riêng, "cố ý chưa làm".
 - Rời trang lúc đang trả: không hủy, kết quả hiện bằng thông báo nổi.
 - Worker không chạy thì đơn quá giờ đứng ở "Đang kiểm tra đơn…" (đúng thiết kế: chỉ server được nói hết hạn).
 
+**Chi tiết quyết khi code 7.9 (bản vẽ không ghi):**
+- Đơn đã trả ghi "Đã thanh toán · **đặt lúc** …": API chỉ có `created_at`, không có giờ trả tiền, nên không được viết như thể đó là giờ trả.
+- Danh sách đơn hỏi lại từng đơn đang chờ (`GET /api/orders/:id`), không tải lại cả danh sách. Đơn về 0 mà server chưa kết luận ("Đang kiểm tra đơn") cũng được hỏi lại.
+- Cả hàng bấm được nhưng chỉ có một thẻ `<a>` (CSS kéo rộng vùng bấm).
+- "Đã diễn ra" = quá 12 giờ sau giờ bắt đầu (DB không có giờ kết thúc). Vé chưa soát của sự kiện cũ vẫn xem được mã.
+- Đổi mật khẩu mà mất mạng: báo "chưa rõ đã đổi hay chưa, thử mật khẩu mới trước", không báo thất bại.
+- Form đổi mật khẩu có ô `username` ẩn để trình quản lý mật khẩu cập nhật đúng tài khoản.
+- Đăng nhập lại thì tự gỡ thông báo "Bạn đã bị đăng xuất".
+
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
 ```
@@ -430,7 +439,7 @@ bảng mã lỗi → câu hiển thị.
 | ✅ 2026-12-16 | 7.8.2 | Các lỗi 409 (`SOLD_OUT`, `TOO_MANY_ACTIVE_HOLDS`, `EVENT_ALREADY_STARTED`) | theo §10.5 | Mỗi lỗi hiện đúng câu |
 | ✅ 2026-12-16 | 7.8.3 | Trang thanh toán: tên sự kiện, dòng vé, tổng | theo §10.5 | Tải lại trang vẫn đủ thông tin *Chưa có đồng hồ (7.8.4) và nút Thanh toán (7.8.5)* |
 | ✅ 2026-12-16 | 7.8.4 | Đồng hồ đếm ngược theo `expires_at` **của server** | theo §10.5 | Chỉnh giờ máy tính sai → đồng hồ vẫn đúng *`js/clock.js`: lệch lấy từ header `Date`. Thử máy nhanh và chậm 5 phút: vẫn khớp DB* |
-| ✅ 2026-12-16 | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công *Link "Xem vé" còn dẫn tới trang chưa có (7.9)* |
+| ✅ 2026-12-16 | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công |
 | ✅ 2026-12-16 | 7.8.6 | 202 → "Đang xác nhận…" + polling `latest_payment` | Cùng | Tắt cổng giả → 202; bật lại + worker → tự chuyển thành công hoặc thất bại *Thử tắt cổng giả rồi bật lại cùng worker: tự về thất bại hoặc thành công, không cần F5* |
 | ✅ 2026-12-16 | 7.8.7 | Hết giờ: `expired` → "Hết hạn"; còn `processing` → "đang xác nhận" (§5) | Cùng | Thử cả 2 tình huống *Kèm ca 2 tab: tab kia đang trả thì không nói "chưa bị trừ tiền"* |
 | ⬜ | 7.8.8 | Kiểm tra bằng tay + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |
@@ -439,10 +448,10 @@ bảng mã lỗi → câu hiển thị.
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.9.1 | Vé của tôi, nhóm theo sự kiện | theo §10.5 | Thấy vé vừa mua |
-| ⬜ | 7.9.2 | Đơn của tôi (đơn đang giữ → link sang thanh toán) | theo §10.5 | Đóng tab rồi vẫn tìm lại được đơn |
-| ⬜ | 7.9.3 | Đổi mật khẩu | theo §10.5 | Tab khác (phiên cũ) → "Bạn đã bị đăng xuất do thay đổi bảo mật" |
-| ⬜ | 7.9.4 | Đăng xuất mọi thiết bị + chốt nhóm | theo §10.5 | Như trên; `npm run check` đạt |
+| ✅ 2026-12-17 | 7.9.1 | Vé của tôi, nhóm theo sự kiện | theo §10.5 | Thấy vé vừa mua *Mã che sẵn; khi còn che thì mã đầy đủ không có trong DOM* |
+| ✅ 2026-12-17 | 7.9.2 | Đơn của tôi (đơn đang giữ → link sang thanh toán) | theo §10.5 | Đóng tab rồi vẫn tìm lại được đơn *Thử với 48 đơn: phân trang không trùng, không sót* |
+| ✅ 2026-12-17 | 7.9.3 | Đổi mật khẩu | theo §10.5 | Tab khác (phiên cũ) → "Bạn đã bị đăng xuất do thay đổi bảo mật" *Thử bằng hai phiên: đổi ở máy này thì máy kia nhận `SESSION_REVOKED`, và ngược lại* |
+| ✅ 2026-12-17 | 7.9.4 | Đăng xuất mọi thiết bị + chốt nhóm | theo §10.5 | Như trên; `npm run check` đạt *Kèm 503: nói rõ "CHƯA được đăng xuất"* |
 
 ### Nhóm 7.10 → 7.13 (chia thô, sẽ chia nhỏ trước khi làm)
 
