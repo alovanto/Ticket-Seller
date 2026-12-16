@@ -193,6 +193,11 @@ Làm từ dưới lên, mỗi phase thêm một mắt xích.
 > **Điều chỉnh thứ tự (2026-12-11, người dùng chọn):** làm **Phase 7 (Frontend) trước Phase 6 (Redis)**.
 > Nội dung các phase giữ nguyên. Kế hoạch và thứ tự bước của Phase 7: `docs/FRONTEND_PLAN.md`. Lý do: §12.2.
 
+> **Bổ sung cho các phase còn lại (2026-12-17, người dùng đồng ý).** Thứ tự: 7 → 6 → 8 → 9 → 10. Lý do: §12.2.
+> - **Phase 6 bắt đầu bằng đo tải** (giả lập nhiều người mua cùng lúc trên DB test). Có số đo chỉ ra chỗ chậm rồi mới thêm Redis, và đo lại sau khi thêm.
+> - **Trước khi mở công khai ở phase 8**, làm trước phần tối thiểu của phase 9: giới hạn số request ở Nginx và tường lửa. Phần còn lại (chống bot...) vẫn ở phase 9.
+> - **Phase 8 có thêm CI/CD:** mỗi lần push, GitHub tự chạy kiểm tra kiểu, test, `npm audit`, quét bí mật; đạt hết mới được deploy.
+
 ## 11. Đánh đổi & câu hỏi cần quyết
 
 Những điểm cần bạn quyết trước khi mình phác code:
@@ -263,3 +268,4 @@ Quy tắc: mỗi dòng ghi phase, điều chỉnh gì, vì sao. Chỉ sửa ph�
 | 6–7 | **Đổi thứ tự: Phase 7 (Frontend SPA) làm trước Phase 6 (Redis).** Nội dung hai phase giữ nguyên. Kế hoạch Phase 7 ở `docs/FRONTEND_PLAN.md` | Người dùng chọn (2026-12-11). Lượng người dùng nhỏ, Postgres gánh tốt nên Redis chưa giải quyết vấn đề cụ thể nào; người dùng muốn sớm học phía trình duyệt (DOM, XSS, CSP, đọc JS như pentester) |
 | 7 | Frontend làm theo quy trình: **user flow + cấu trúc nội dung → wireframe (kèm cây DOM, 5 trạng thái mỗi màn hình) → bổ sung API còn thiếu → hạ tầng → lớp nền → từng màn hình**. Chưa viết code FE khi wireframe chưa được duyệt | Người dùng yêu cầu thiết kế trước khi code, giống backend làm bảng DB trước API. Làm user flow đã phát hiện API còn thiếu (danh sách đơn của tôi, tên sự kiện trong đơn) trước khi lỡ code giao diện |
 | 7 | **Nginx đứng trước** (phục vụ `web/` + chuyển `/api` vào Fastify); frontend **JS thuần (ES modules), không bước build**, kiểm tra kiểu bằng `// @ts-check` + JSDoc với `tsc` đã có; thanh toán `202` → FE **polling**, không WebSocket/SSE. Đơn cần trả kèm `latest_payment` (FRONTEND_PLAN §5 mục 5) | Người dùng chọn theo đề xuất (2026-12-13). Nginx: đằng nào phase 8 cũng cần (HTTPS, chia tải), gặp sớm bẫy IP thật và Host/Origin khi có test chặn; không thêm thư viện npm vào API. JS thuần: code trong DevTools đúng y code đã viết (hợp mục tiêu học XSS), 0 phụ thuộc build, dễ đóng chặt CSP; ES modules nên thêm bundler sau vẫn dễ. Polling: trình duyệt chỉ HỎI server, kết quả thanh toán do server biết qua cổng (giống Stripe: webhook về server + client hỏi lại); đơn giản, đủ ở quy mô nhỏ |
+| 6, 8, 9 | Phase 6 đo tải trước rồi mới thêm Redis; giới hạn request + tường lửa làm **trước** khi mở công khai; phase 8 thêm CI/CD (chi tiết ở §10) | Người dùng đồng ý theo đề xuất (2026-12-17). Thêm cache khi chưa biết chỗ chậm là thêm một nguồn số liệu có thể sai mà không biết được lợi gì; máy chủ công khai bị bot quét rất sớm; kiểm tra bằng tay trước mỗi lần deploy sẽ có lúc quên |
