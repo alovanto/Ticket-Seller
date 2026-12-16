@@ -158,6 +158,41 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
 .hold-bar .summary b { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
 .hold-bar .hint { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
 
+/* ── Đăng nhập, Đăng ký ──────────────────────────────────────── */
+.auth { width: 100%; max-width: 27rem; margin: 0 auto; }
+.auth h1 { font-size: clamp(2rem, 5vw, 2.75rem); }
+.auth .notice { margin-bottom: 1.5rem; padding: 0.75rem 1rem; border: 2px solid var(--ink); border-left-width: 10px; font-weight: 600; }
+.auth form { margin-bottom: 1.25rem; }
+.auth .field { margin-bottom: 1.25rem; }
+.auth label { font-weight: 800; }
+.auth input { height: 48px; margin: 0; border: 2px solid var(--ink); box-shadow: none !important; } /* bỏ viền đỏ của Pico */
+/* Ô sai: viền dày + câu chữ bên dưới, không dựa vào màu đỏ (người mù màu không thấy) */
+.auth input[aria-invalid="true"] { border-color: var(--ink); border-left-width: 10px; background-image: none; }
+.auth .password-row { display: flex; }
+.auth .password-row input { flex: 1; min-width: 0; }
+.auth .reveal { width: auto; height: 48px; margin: 0; padding: 0 1rem; background: var(--paper); border: 2px solid var(--ink); border-left: 0; color: var(--ink); font-weight: 600; }
+.auth .reveal[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.auth .field-error { margin: 0.4rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.auth .hint { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--ink-soft); }
+.auth .form-error { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 2px solid var(--ink); border-left-width: 10px; font-weight: 600; }
+.auth :is(.field-error, .form-error):empty { display: none; }
+.auth button[type="submit"] { min-height: 52px; margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.auth button[type="submit"]:disabled { opacity: 1; background: #e4e4df; border-color: #e4e4df; color: var(--ink); } /* Pico làm mờ cả chữ: không đọc được số giây */
+.auth .switch { margin: 0; }
+
+/* ── Tài khoản ───────────────────────────────────────────────── */
+.account { margin: 0; padding: 0; background: none; }
+.account section { margin: 0; padding: 1.5rem 0; border-top: var(--rule); }
+.account h2 { font-size: 1.35rem; margin-bottom: 1rem; }
+.account dl { margin: 0; }
+.account dl > div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); padding: 0.6rem 0; border-bottom: var(--rule-thin); }
+.account dt { color: var(--ink-soft); }
+.account dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.account .form-error { padding: 0.75rem 1rem; border: 2px solid var(--ink); border-left-width: 10px; font-weight: 600; }
+.account .form-error:empty { display: none; }
+.secondary-button { width: auto; min-height: 44px; margin: 0; padding: 0 1.25rem; background: var(--paper); border: 2px solid var(--ink); color: var(--ink); font-weight: 600; }
+.secondary-button:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
 /* ── Điện thoại ──────────────────────────────────────────────── */
 @media (max-width: 600px) {
   body > header.site-header { margin-top: 0; padding: 0.6rem 1rem; border-inline: 0; }
@@ -167,6 +202,7 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
   .nav-links { display: none; flex-direction: column; align-items: stretch; width: 100%; }
   .nav-links.open { display: flex; }
   .nav-links a { min-height: 44px; display: flex; align-items: center; }
+  .account dl > div { grid-template-columns: minmax(0, 1fr); }
   .events > p { display: none; }
   .event-list .event-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.35rem; }
   .event-row time, .event-row > div { grid-column: 1 / -1; }

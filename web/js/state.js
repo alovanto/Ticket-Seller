@@ -34,14 +34,19 @@ async function askServer() {
   }
 }
 
-let asking = false;
+/** Lần hỏi đang dở: ai gọi thêm thì chờ chung, không hỏi lần hai @type {Promise<void> | null} */
+let asking = null;
 
 /** Gọi ở mỗi lần đổi trang: chưa biết là ai thì hỏi (lại), biết rồi thì thôi. */
 export async function ensureUser() {
-  if (user !== undefined || asking) return;
-  asking = true;
+  if (user !== undefined) return;
+  asking ??= ask();
+  await asking;
+}
+
+async function ask() {
   const answer = await askServer();
-  asking = false;
+  asking = null;
   // Trong lúc chờ, người dùng có thể vừa đăng nhập xong: câu trả lời cũ "là khách" không được đè lên
   if (user === undefined && answer !== undefined) setUser(answer);
 }

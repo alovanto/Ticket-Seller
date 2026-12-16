@@ -17,8 +17,9 @@
 | 7.3 | API còn thiếu (§5) | ✅ Xong 2026-12-15 |
 | 7.4 | Nginx đứng trước | ✅ Xong 2026-12-15 |
 | 7.5 | Lớp nền frontend | ✅ Xong 2026-12-16 |
-| 7.6 | Trang chủ + chi tiết sự kiện | 🔶 Xong 2026-12-16, chờ người dùng duyệt chốt nhóm |
-| 7.7 → 7.13 | Xem §2 | ⏳ Chưa làm. Trước 7.7: hỏi lại §10 điểm 5 (ai viết DOM) |
+| 7.6 | Trang chủ + chi tiết sự kiện | ✅ Xong 2026-12-16, người dùng đã duyệt |
+| 7.7 | Đăng nhập, đăng ký | ✅ Xong 2026-12-16. AI viết, người dùng duyệt (người dùng chọn 2026-12-16: "cứ code tiếp") |
+| 7.8 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
 
@@ -203,6 +204,14 @@ luật riêng, "cố ý chưa làm".
 - Điện thoại vẫn có link "← Tất cả sự kiện" (theo mockup 08; wireframe 03 không vẽ). Dưới 350px, số còn lại xuống dòng riêng.
 - Phần đầu trang chi tiết theo wireframe 03 (ngày giờ là một dòng chữ), chưa dùng khối ngày lớn màu xanh của mockup 08.
 
+**Chi tiết quyết khi code 7.7 (bản vẽ không ghi):**
+- Ô trống: "Vui lòng nhập email." / "Vui lòng nhập mật khẩu." Đăng nhập **không** báo "mật khẩu quá ngắn" (luật có thể đã đổi sau khi tài khoản cũ được tạo).
+- Dòng nhắc khi có `next`: trang sự kiện → "Đăng nhập để tiếp tục giữ chỗ."; trang khác → "Bạn cần đăng nhập để xem trang này."
+- Email mang từ Đăng ký sang Đăng nhập bằng biến trong bộ nhớ, không qua URL (URL nằm lại trong lịch sử trình duyệt).
+- Request đăng nhập **không** bị hủy khi rời trang: server vẫn có thể đã cấp phiên, phải nhận trả lời để thanh điều hướng vẽ đúng.
+- Đăng xuất mà mất mạng: báo "Bạn CHƯA được đăng xuất", giữ nguyên trạng thái. Cookie `HttpOnly` chỉ server xóa được.
+- Trang công khai không biết ngay khi tab khác đăng xuất: thanh điều hướng còn email cũ tới lần bấm vào trang cần đăng nhập. Chấp nhận được vì server chặn mọi request.
+
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
 ```
@@ -381,17 +390,17 @@ bảng mã lỗi → câu hiển thị.
 | ✅ 2026-12-16 | 7.6.2 | Trang chủ: 4 trạng thái còn lại (đang tải, rỗng, lỗi) | Cùng | Tắt API → thấy thông báo lỗi; mạng chậm (DevTools) → thấy "đang tải" *AI làm và thử cả các trạng thái bằng Edge chạy ẩn (người dùng giao)* |
 | ✅ 2026-12-16 | 7.6.3 | Chi tiết sự kiện: thông tin + bảng loại vé; id lạ → 404 | theo §10.5 | `#/events/999999` thấy "Không tìm thấy sự kiện" |
 | ✅ 2026-12-16 | 7.6.4 | Ô chọn số lượng + tổng tạm tính (chưa giữ chỗ) | theo §10.5 | Tổng đổi khi đổi số lượng; không quá 10 *Kèm tự cập nhật số vé mỗi 30 giây. Nút "Giữ chỗ" để việc 7.8.1: chưa có gì để nó làm* |
-| 🔶 2026-12-16 | 7.6.5 | Kiểm tra bằng tay theo danh sách + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt *AI đi hết danh sách bằng Edge chạy ẩn trên hệ thống thật (Nginx, API, DB), gồm tắt API, bàn phím, bề rộng 320–1100px* |
+| ✅ 2026-12-16 | 7.6.5 | Kiểm tra bằng tay theo danh sách + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt *AI đi hết danh sách bằng Edge chạy ẩn trên hệ thống thật (Nginx, API, DB), gồm tắt API, bàn phím, bề rộng 320–1100px* |
 
 ### Nhóm 7.7: Đăng nhập, đăng ký
 
 | | Mã | Việc | Ai | Xong khi |
 | --- | --- | --- | --- | --- |
-| ⬜ | 7.7.1 | Form đăng nhập; sai → "Sai email hoặc mật khẩu" | theo §10.5 | Đăng nhập được, header đổi sang email |
-| ⬜ | 7.7.2 | 429 → "Thử lại sau N giây" (đọc `Retry-After`) | theo §10.5 | Sai nhiều lần thấy đếm giây |
-| ⬜ | 7.7.3 | Form đăng ký; 201 → tự đăng nhập; 409, 400 hiện dưới ô nhập | theo §10.5 | Đăng ký xong vào luôn |
-| ⬜ | 7.7.4 | "Quay lại trang đang dở" chỉ nhận đường `#/...` (chống open redirect) | theo §10.5 | Thử `next=https://example.com` → bị bỏ qua, về trang chủ |
-| ⬜ | 7.7.5 | Đăng xuất; mọi 401 → về Đăng nhập | theo §10.5 | Đăng xuất ở tab khác → tab này về Đăng nhập khi bấm gì đó |
+| ✅ 2026-12-16 | 7.7.1 | Form đăng nhập; sai → "Sai email hoặc mật khẩu" | theo §10.5 | Đăng nhập được, header đổi sang email *Cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, JS không đọc được (bù phần dời từ 7.4.6)* |
+| ✅ 2026-12-16 | 7.7.2 | 429 → "Thử lại sau N giây" (đọc `Retry-After`) | theo §10.5 | Sai nhiều lần thấy đếm giây |
+| ✅ 2026-12-16 | 7.7.3 | Form đăng ký; 201 → tự đăng nhập; 409, 400 hiện dưới ô nhập | theo §10.5 | Đăng ký xong vào luôn |
+| ✅ 2026-12-16 | 7.7.4 | "Quay lại trang đang dở" chỉ nhận đường `#/...` (chống open redirect) | theo §10.5 | Thử `next=https://example.com` → bị bỏ qua, về trang chủ |
+| ✅ 2026-12-16 | 7.7.5 | Đăng xuất; mọi 401 → về Đăng nhập | theo §10.5 | Đăng xuất ở tab khác → tab này về Đăng nhập khi bấm gì đó *Nút nằm ở `#/account` (mới có khối Thông tin và Đăng xuất khỏi máy này; phần còn lại ở 7.9.3, 7.9.4). Trang cần đăng nhập đặt `needsLogin: true` trong `main.js`, router tự chuyển khi gặp 401* |
 
 ### Nhóm 7.8: Giữ chỗ và thanh toán
 

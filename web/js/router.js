@@ -1,4 +1,5 @@
 // URL (#/...) -> màn hình. Một lúc chỉ có MỘT màn hình sống: chuyển trang thì màn hình cũ bị hủy (signal).
+import { ApiError } from "./api.js";
 import { replaceContent } from "./dom.js";
 import { errorView, loadingView } from "./components/status.js";
 
@@ -11,7 +12,13 @@ const LOADING_DELAY_MS = 300; // nhanh hơn thế thì không hiện "đang tả
  * @property {AbortSignal} signal bị hủy khi rời màn hình: truyền vào api.get, và dùng để dừng hẹn giờ
  */
 /** @typedef {(context: PageContext) => Node | Promise<Node>} Page */
-/** @typedef {{ pattern: string, page: Page, loading?: () => Node }} Route loading: khung xám riêng, không có thì dùng khung chung */
+/**
+ * @typedef {object} Route
+ * @property {string} pattern
+ * @property {Page} page
+ * @property {() => Node} [loading] khung xám riêng, không có thì dùng khung chung
+ * @property {boolean} [needsLogin] server trả 401 thì chuyển sang Đăng nhập. Trang công khai KHÔNG đặt: khách là bình thường
+ */
 
 /**
  * "#/events/12?x=1" + "#/events/:id" -> { route, params: { id: "12" }, query }
@@ -41,6 +48,16 @@ export function matchRoute(routes, hash) {
   return null;
 }
 
+/** Trang Đăng nhập, nhớ màn hình đang xem để quay lại. @param {string} hash */
+export function loginUrl(hash) {
+  return `#/login?next=${encodeURIComponent(hash.split("?")[0] || "#/")}`;
+}
+
+/** Phiên đã hết hoặc bị thu hồi (đăng xuất ở tab khác, đổi mật khẩu ở máy khác). @param {unknown} error */
+export function isSessionLost(error) {
+  return error instanceof ApiError && (error.code === "UNAUTHENTICATED" || error.code === "SESSION_REVOKED");
+}
+
 /**
  * @param {{ root: HTMLElement, routes: Route[], notFound: Page, onNavigate: (path: string) => void }} options
  */
@@ -64,6 +81,11 @@ export function startRouter({ root, routes, notFound, onNavigate }) {
       view = await page({ params: match?.params ?? {}, query: match?.query ?? new URLSearchParams(), signal });
     } catch (error) {
       if (signal.aborted) return;
+      if (match?.route.needsLogin && isSessionLost(error)) {
+        clearTimeout(loading);
+        location.replace(loginUrl(location.hash)); // replace: bấm Back không rơi lại vào trang vừa bị chặn
+        return;
+      }
       console.error(error);
       view = errorView(error, { onRetry: render });
     }

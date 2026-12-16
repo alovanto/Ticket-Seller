@@ -5,12 +5,13 @@ import { afterEach, describe, it, mock } from "node:test";
 // import động theo URL: file .js của web/ được kiểm tra kiểu bằng tsconfig.web.json, không phải tsconfig này
 const load = (path: string) => import(new URL(`../../web/js/${path}`, import.meta.url).href);
 const { formatMoney, formatDateTime, dateParts } = await load("format.js");
-const { matchRoute } = await load("router.js");
+const { isSessionLost, loginUrl, matchRoute } = await load("router.js");
 const { isInternalUrl } = await load("dom.js");
 const { api, ApiError, onSessionLost } = await load("api.js");
 const { messageFor } = await load("messages.js");
 const { stockOf } = await load("pages/event.js");
 const { canAdd, countOf, fitToStock, totalOf } = await load("cart.js");
+const { checkInput, placeError, safeNext } = await load("pages/auth.js");
 const { pollWhileVisible } = await load("poll.js");
 
 describe("format.js", () => {
@@ -134,6 +135,14 @@ describe("state.js: ai đang đăng nhập", () => {
     assert.equal(state.getUser(), null);
     await state.ensureUser();
     assert.equal(calls, 2);
+  });
+
+  it("hai nơi cùng hỏi một lúc: một request, cả hai cùng chờ tới khi có câu trả lời", async () => {
+    const state = await load("state.js?3");
+    let calls = 0;
+    globalThis.fetch = async () => (calls++, guest());
+    await Promise.all([state.ensureUser(), state.ensureUser().then(() => assert.equal(state.getUser(), null))]);
+    assert.equal(calls, 1);
   });
 
   it("câu trả lời cũ 'là khách' về sau khi đã đăng nhập -> không đá người dùng ra", async () => {
@@ -283,5 +292,66 @@ describe("messages.js", () => {
     for (const code of ["MA_LA", "constructor", "__proto__", "toString"]) assert.equal(messageFor({ code }), "Có lỗi xảy ra");
     assert.equal(messageFor(null), "Có lỗi xảy ra");
     assert.equal(messageFor({ code: "SOLD_OUT" }, { SOLD_OUT: "Hết vé" }), "Hết vé");
+  });
+});
+
+describe("auth.js: quay lại trang đang dở (chống open redirect)", () => {
+  it("nhận màn hình của chính trang này", () => {
+    for (const ok of ["#/", "#/events/3", "#/orders/12", "#/tickets"]) assert.equal(safeNext(ok), ok);
+  });
+  it("từ chối mọi thứ khác", () => {
+    for (const bad of [
+      null, "", "#", "/orders", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)",
+      "#/https://evil.example", "#/events/3?next=x", "#/events/3\n", " #/orders", "#/%2F", "data:text/html,x",
+    ]) assert.equal(safeNext(bad), null, String(bad));
+  });
+});
+
+describe("router.js: chuyển sang Đăng nhập rồi quay lại", () => {
+  const roundTrip = (hash: string) => safeNext(matchRoute([{ pattern: "#/login" }], loginUrl(hash))?.query.get("next") ?? null);
+  it("quay về đúng màn hình đang xem, bỏ phần sau dấu ?", () => {
+    assert.equal(roundTrip("#/account"), "#/account");
+    assert.equal(roundTrip("#/orders/12?x=1&next=https://evil.example"), "#/orders/12");
+    assert.equal(roundTrip(""), "#/");
+  });
+  it("chỉ mất phiên mới bị chuyển; lỗi khác vẫn là lỗi", () => {
+    assert.equal(isSessionLost(new ApiError(401, "UNAUTHENTICATED")), true);
+    assert.equal(isSessionLost(new ApiError(401, "SESSION_REVOKED")), true);
+    for (const code of ["INVALID_CREDENTIALS", "NETWORK_ERROR", "SERVER_BUSY"]) assert.equal(isSessionLost(new ApiError(401, code)), false);
+    assert.equal(isSessionLost(new Error("bug")), false);
+  });
+});
+
+describe("auth.js: kiểm tra sớm và chỗ hiện lỗi", () => {
+  const good = { email: "an@example.com", password: "mot cau dai de nho" };
+
+  it("ô trống, email thiếu @", () => {
+    assert.deepEqual(checkInput(good, true), {});
+    assert.deepEqual(Object.keys(checkInput({ email: "  ", password: "" }, false)), ["email", "password"]);
+    assert.equal(checkInput({ ...good, email: "an.example.com" }, false).email, "Email chưa đúng định dạng.");
+  });
+  it("độ dài mật khẩu: chỉ xét khi đăng ký, đếm ký tự giống server", () => {
+    const wrong = (password: string) => checkInput({ ...good, password }, true).password !== undefined;
+    assert.equal(wrong("a".repeat(11)), true);
+    assert.equal(wrong("a".repeat(12)), false);
+    assert.equal(wrong("a".repeat(128)), false);
+    assert.equal(wrong("a".repeat(129)), true);
+    assert.equal(wrong("ệ".normalize("NFD").repeat(11)), true); // 33 mã nhưng chỉ 11 chữ
+    assert.equal(wrong("ệ".normalize("NFD").repeat(128)), false);
+    // Đăng nhập không báo "quá ngắn": luật có thể đã đổi sau khi tài khoản cũ được tạo
+    assert.deepEqual(checkInput({ ...good, password: "ngan" }, false), {});
+  });
+  it("mỗi mã lỗi hiện đúng chỗ", () => {
+    const place = (code: string, registering: boolean) => placeError(new ApiError(400, code), registering).place;
+    assert.equal(place("EMAIL_TAKEN", true), "email");
+    assert.equal(place("INVALID_EMAIL", true), "email");
+    assert.equal(place("PASSWORD_TOO_SHORT", true), "password");
+    assert.equal(place("PASSWORD_TOO_LONG", true), "password");
+    for (const code of ["INVALID_CREDENTIALS", "TOO_MANY_ATTEMPTS", "NETWORK_ERROR", "SERVER_BUSY"]) {
+      assert.equal(place(code, false), "form");
+    }
+    assert.equal(placeError(new ApiError(401, "INVALID_CREDENTIALS"), false).text, "Sai email hoặc mật khẩu.");
+    assert.equal(placeError(new ApiError(400, "VALIDATION_ERROR"), false).text, "Sai email hoặc mật khẩu.");
+    assert.equal(placeError(new Error("bug"), false).text, "Có lỗi xảy ra");
   });
 });

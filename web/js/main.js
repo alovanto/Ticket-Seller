@@ -4,6 +4,8 @@ import { renderHeader } from "./components/header.js";
 import { loadingView } from "./components/status.js";
 import { showToast } from "./components/toast.js";
 import { messageFor } from "./messages.js";
+import { accountPage } from "./pages/account.js";
+import { loginPage, registerPage } from "./pages/auth.js";
 import { eventPage } from "./pages/event.js";
 import { homePage } from "./pages/home.js";
 import { notFoundPage } from "./pages/not-found.js";
@@ -35,6 +37,9 @@ startRouter({
   routes: [
     { pattern: "#/", page: homePage },
     { pattern: "#/events/:id", page: eventPage, loading: () => loadingView({ heading: true }) },
+    { pattern: "#/login", page: loginPage },
+    { pattern: "#/register", page: registerPage },
+    { pattern: "#/account", page: accountPage, needsLogin: true },
   ],
   notFound: notFoundPage,
   onNavigate: (next) => {
