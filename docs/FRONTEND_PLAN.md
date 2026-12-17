@@ -19,7 +19,9 @@
 | 7.5 | Lớp nền frontend | ✅ Xong 2026-12-16 |
 | 7.6 | Trang chủ + chi tiết sự kiện | ✅ Xong 2026-12-16, người dùng đã duyệt |
 | 7.7 | Đăng nhập, đăng ký | ✅ Xong 2026-12-16. AI viết, người dùng duyệt (người dùng chọn 2026-12-16: "cứ code tiếp") |
-| 7.8 → 7.13 | Xem §2 | ⏳ Chưa làm |
+| 7.8 | Giữ chỗ và thanh toán | 🔶 Xong 2026-12-17, chờ người dùng duyệt chốt nhóm |
+| 7.9 | Vé của tôi và Tài khoản | ✅ Xong 2026-12-17 |
+| 7.10 → 7.13 | Xem §2 | ⏳ Chưa làm |
 
 **Việc cụ thể từng bước nhỏ, đánh dấu tiến độ: §11** (danh sách việc). Bắt đầu từ việc đầu tiên chưa có ✅.
 
@@ -231,6 +233,8 @@ luật riêng, "cố ý chưa làm".
 - Câu trả lời cũ về muộn (hỏi trước khi bấm Thanh toán) bị bỏ, không đè lên kết quả mới.
 - Rời trang lúc đang trả: không hủy, kết quả hiện bằng thông báo nổi.
 - Worker không chạy thì đơn quá giờ đứng ở "Đang kiểm tra đơn…" (đúng thiết kế: chỉ server được nói hết hạn).
+- Câu "Vé vẫn đang được giữ." (bộ mặt ④) nằm chung khung với câu lỗi thẻ: trên điện thoại, đồng hồ đã bị cuộn khuất lúc đó (sửa ở 7.8.8).
+- Điện thoại hẹp, số tiền dài: nút "Giữ chỗ" xuống dòng riêng thay vì đè lên số tiền (sửa ở 7.8.8).
 
 **Chi tiết quyết khi code 7.9 (bản vẽ không ghi):**
 - Đơn đã trả ghi "Đã thanh toán · **đặt lúc** …": API chỉ có `created_at`, không có giờ trả tiền, nên không được viết như thể đó là giờ trả.
@@ -442,7 +446,7 @@ bảng mã lỗi → câu hiển thị.
 | ✅ 2026-12-16 | 7.8.5 | Thanh toán 201 → vé; 402 → "thử thẻ khác" (mã mới) | theo §10.5 | Thẻ bị từ chối rồi thẻ đúng → thành công |
 | ✅ 2026-12-16 | 7.8.6 | 202 → "Đang xác nhận…" + polling `latest_payment` | Cùng | Tắt cổng giả → 202; bật lại + worker → tự chuyển thành công hoặc thất bại *Thử tắt cổng giả rồi bật lại cùng worker: tự về thất bại hoặc thành công, không cần F5* |
 | ✅ 2026-12-16 | 7.8.7 | Hết giờ: `expired` → "Hết hạn"; còn `processing` → "đang xác nhận" (§5) | Cùng | Thử cả 2 tình huống *Kèm ca 2 tab: tab kia đang trả thì không nói "chưa bị trừ tiền"* |
-| ⬜ | 7.8.8 | Kiểm tra bằng tay + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt |
+| 🔶 2026-12-17 | 7.8.8 | Kiểm tra bằng tay + chốt nhóm | Cùng | Đủ mục; `npm run check` đạt *AI đi hết danh sách bằng Edge chạy ẩn trên hệ thống thật (Nginx, API, cổng giả, worker, DB), gồm chờ hết 10 phút thật, tắt API và cổng giữa chừng, hai tab, bàn phím, bề rộng 320–1100px. Các lỗi hiếm (`EVENT_ALREADY_STARTED`, `ORDER_NOT_PAYABLE`, 503…) thử bằng câu trả lời giả trong trình duyệt* |
 
 ### Nhóm 7.9: Vé của tôi và Tài khoản
 

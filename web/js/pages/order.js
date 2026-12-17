@@ -72,6 +72,9 @@ export function declineText(code) {
   }
 }
 
+/** Kèm câu trấn an: trên điện thoại, đồng hồ ở đầu trang đã bị cuộn khuất. @param {string} text */
+const stillHeld = (text) => `${text} Vé vẫn đang được giữ.`;
+
 /**
  * Lỗi khi bấm Thanh toán -> câu hiển thị và việc làm tiếp.
  * @param {unknown} error
@@ -179,7 +182,7 @@ function orderView(initial, { load, signal }) {
     if (wasConfirming && payment === "failed") {
       keyring.forget(); // mã cũ đã có kết quả: gửi lại nó chỉ nhận lại đúng lỗi cũ
       uncertain = false;
-      form.draw({ sending, uncertain, text: declineText(order.latest_payment?.failure_code ?? null) });
+      form.draw({ sending, uncertain, text: stillHeld(declineText(order.latest_payment?.failure_code ?? null)) });
     }
     draw();
   }
@@ -228,7 +231,7 @@ function orderView(initial, { load, signal }) {
   /** @param {ReturnType<typeof payFailure>} failure */
   async function afterFailure({ text, then }) {
     uncertain = then === "retry";
-    form.draw({ sending, uncertain, text });
+    form.draw({ sending, uncertain, text: then === "declined" ? stillHeld(text) : text });
     if (then === "paid") return accept({ ...order, status: "paid" });
     if (then === "elsewhere") {
       elsewhere = true;
@@ -244,7 +247,7 @@ function orderView(initial, { load, signal }) {
   }
 
   if (order.latest_payment?.status === "failed") {
-    form.draw({ sending, uncertain, text: declineText(order.latest_payment.failure_code) });
+    form.draw({ sending, uncertain, text: stillHeld(declineText(order.latest_payment.failure_code)) });
   }
   draw();
   const tick = setInterval(draw, 250);

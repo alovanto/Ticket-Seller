@@ -323,9 +323,14 @@ body > header.site-header { margin-top: 1rem; padding: 0.75rem 2rem; background:
   .ticket-types .type-left::before { content: "· "; }
   .ticket-types :is(.open, .low) .type-left::before { content: "· còn "; }
   /* Dính đáy màn hình: cuộn tới đâu cũng thấy tổng tiền */
-  .hold-bar { position: sticky; bottom: 0; margin: 1rem -1rem -1.25rem; padding: 0.75rem 1rem; background: var(--paper); border-top: var(--rule); }
-  .hold-bar button { min-width: 0; padding-inline: 1.1rem; grid-area: 2 / 2; }
-  .hold-bar .hint { grid-column: 1 / 3; }
+  .hold-bar { position: sticky; bottom: 0; margin: 1rem -1rem -1.25rem; padding: 0.75rem 1rem; background: var(--paper); border-top: var(--rule);
+    display: flex; flex-wrap: wrap; row-gap: 0.5rem; }
+  /* Số tiền dài không còn chỗ cạnh nút thì nút xuống dòng riêng và giãn hết bề ngang, không đè lên số tiền */
+  .hold-bar .summary { flex: 999 0 auto; max-width: 100%; }
+  .hold-bar .summary > * { display: block; }
+  .hold-bar button { order: 1; flex: 1 0 auto; min-width: 0; padding-inline: 1.1rem; }
+  .hold-bar .hint { order: 2; flex-basis: 100%; }
+  .hold-bar .form-error { order: -1; flex-basis: 100%; margin-bottom: 0; }
 }
 
 /* Máy rất hẹp: giá và số còn lại không đủ chỗ trên một dòng cạnh nút − / + */
