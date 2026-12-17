@@ -244,6 +244,7 @@ luật riêng, "cố ý chưa làm".
 - Đổi mật khẩu mà mất mạng: báo "chưa rõ đã đổi hay chưa, thử mật khẩu mới trước", không báo thất bại.
 - Form đổi mật khẩu có ô `username` ẩn để trình quản lý mật khẩu cập nhật đúng tài khoản.
 - Đăng nhập lại thì tự gỡ thông báo "Bạn đã bị đăng xuất".
+- Rà lại 2026-12-17 bằng Edge trên hệ thống thật (hai máy, nhiều tab, mất mạng, 429 thật, bề rộng 320–1100px): sửa thông báo nổi che thanh điều hướng, và sự kiện đã diễn ra chỉ mờ tên thay vì cả khối.
 
 ## 7. Kiến trúc frontend (đề xuất, chờ chốt §10)
 
@@ -464,5 +465,5 @@ bảng mã lỗi → câu hiển thị.
 | ⬜ | 9.x | (Ghi nhận, phase 9) `GET /api/tickets` chưa giới hạn số dòng: thêm phân trang con trỏ khi hardening |
 | ⬜ | 7.10 | Lab XSS trên nhánh `lab/xss` (không merge): tự cài `innerHTML` → tấn công qua tên sự kiện, email, `#...` → thấy cookie `HttpOnly` vẫn không đọc được → vá |
 | ⬜ | 7.11 | Header bảo mật (CSP, chống iframe, `nosniff`, `Referrer-Policy`) + trang "kẻ xấu" ở cổng khác thử CSRF, clickjacking |
-| ⬜ | 7.12 | Gửi email: Mailpit + worker đọc `email_outbox`. Thêm thư **kết quả thanh toán**: ghi vào `email_outbox` trong cùng transaction với `recordGatewayResult` (chỗ duy nhất API và worker đối soát ghi kết quả), cần migration mới mở rộng `kind`. Nội dung thư có tên sự kiện: phải escape (XSS trong email) |
+| ⬜ | 7.12 | Gửi email: Mailpit + worker đọc `email_outbox`. Thêm thư **kết quả thanh toán**: ghi vào `email_outbox` trong cùng transaction với `recordGatewayResult` (chỗ duy nhất API và worker đối soát ghi kết quả), cần migration mới mở rộng `kind`. Nội dung thư có tên sự kiện: phải escape (XSS trong email). Kèm **giới hạn 30 phút** cho đơn có thanh toán chưa rõ kết quả (`Design.md` §12, 2026-12-17): hủy đơn, trả vé, gửi thư báo; sửa luôn bất biến 2 trong `AGENTS.md`, câu chữ bộ mặt ⑥ của trang thanh toán và wireframe 05, và câu "chưa bị trừ tiền" của đơn hết hạn (trang thanh toán, Đơn của tôi): đơn bị hủy theo luật này thì có thể ĐÃ bị trừ |
 | ⬜ | 7.13 | Vé + QR có chữ ký |
